@@ -142,6 +142,7 @@
     const evs = mirror.apply(m, performance.now() / 1000);
     for (const e of evs) {
       R.handle(e, mirror); AudioFX.event(e);
+      if (e.type === 'fireLow') toast('The campfire is down to ' + e.pct + '%!', 2600);
       if (e.type === 'fireHit' && performance.now() - fireWarnAt > 8000) { fireWarnAt = performance.now(); toast('The campfire is under attack!', 2200); }
     }
     if (mirror.meta && mirror.meta.v !== PROTO && !staleWarned) { staleWarned = true; toast('This page is out of date - press F5 to reload'); }
@@ -458,6 +459,7 @@
   $('devMinus5').onclick = () => gact('devNight', dev().startNight - 5);
   $('devPlus5').onclick = () => gact('devNight', dev().startNight + 5);
   document.querySelectorAll('[data-diff]').forEach((b) => { b.onclick = () => gact('diff', b.dataset.diff); });
+  document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => gact('mode', b.dataset.mode); });
 
   let lobbySig = '', delAsk = '', seenIds = null;
   function saveWhen(at) {
@@ -486,7 +488,7 @@
   function refreshLobby() {
     const m = mirror.meta || {}, d = dev();
     const ps = m.roster || mirror.players.map((p) => ({ id: p.id, name: p.name, color: p.color, ready: false, dev: 'phone' }));
-    const sig = [m.diff, d.money, d.wyrm, d.startNight, devOpen, kbOn(), delAsk, m.leader, JSON.stringify(m.saves || []), JSON.stringify(ps)].join('|');
+    const sig = [m.diff, m.fort, d.money, d.wyrm, d.startNight, devOpen, kbOn(), delAsk, m.leader, JSON.stringify(m.saves || []), JSON.stringify(ps)].join('|');
     if (sig === lobbySig) return;
     if (document.activeElement && document.activeElement.classList.contains('pnedit')) return;      // do not rebuild the list under someone typing a name
     lobbySig = sig;
@@ -544,6 +546,7 @@
     $('kbBtn').classList.toggle('on', kbOn());
     $('kbBtn').textContent = kbOn() ? 'Keyboard player: ON' : 'Play on this keyboard';
     document.querySelectorAll('[data-diff]').forEach((b) => b.classList.toggle('on', b.dataset.diff === m.diff));
+    document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', (b.dataset.mode === 'fortress') === !!m.fort));
     $('devBtn').classList.toggle('on', devOpen || d.money || d.startNight > 1);
     $('devRow').style.display = devOpen ? 'flex' : 'none';
     $('devMoney').textContent = 'Infinite funds: ' + (d.money ? 'ON' : 'OFF');
@@ -634,7 +637,7 @@
           const cap = w.pack * GD.MAX_PACKS;
           rows.push(own.reserve >= cap ? { label: '   ammo full', dim: true } : { label: '   ammo ' + own.reserve + '/' + cap, cost: w.packCost, act: ['ammo', id] });
         }
-        if (own.lvl < GD.MAX_WEAPON_LEVEL) rows.push({ label: '   +30% damage', cost: GD.weaponLevelCost(id, own.lvl), act: ['upg', id] });
+        if (own.lvl < GD.MAX_WEAPON_LEVEL) rows.push({ label: '   upgrade to Mk ' + (own.lvl + 2), cost: GD.weaponLevelCost(id, own.lvl), act: ['upg', id] });
       }
     } else if (tab === 1) {
       let divided = false;

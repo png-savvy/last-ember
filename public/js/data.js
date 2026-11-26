@@ -3,11 +3,11 @@
   'use strict';
 
   const WEAPONS = {
-    pistol: { name: 'Sidearm', desc: 'Reliable. Never runs dry.', cost: 0, dmg: 15, cd: 0.24, mag: 12, reload: 0.55,
+    pistol: { name: 'Sidearm', desc: 'Reliable. Never runs dry.', cost: 0, dmg: 30, cd: 0.48, mag: 6, reload: 0.55,
       spread: 0.035, speed: 950, range: 620, pellets: 1, pierce: 0, infinite: true, kind: 'bullet', knock: 40, sfx: 'pistol' },
-    smg: { name: 'Buzzer SMG', desc: 'Fast and sloppy. Great early crowd control.', cost: 350, dmg: 10, cd: 0.072, mag: 34, reload: 1.3,
+    smg: { name: 'Buzzer SMG', desc: 'Fast and sloppy. Great early crowd control.', cost: 350, dmg: 11, cd: 0.072, mag: 34, reload: 1.3,
       spread: 0.11, speed: 950, range: 520, pellets: 1, pierce: 0, pack: 136, packCost: 40, kind: 'bullet', knock: 25, sfx: 'smg' },
-    shotgun: { name: 'Boomstick', desc: 'Seven pellets. Shoves the horde back.', cost: 550, dmg: 11, cd: 0.68, mag: 6, reload: 1.7,
+    shotgun: { name: 'Boomstick', desc: 'Seven pellets. Shoves the horde back.', cost: 550, dmg: 12, cd: 0.68, mag: 6, reload: 1.7,
       spread: 0.3, speed: 900, range: 330, pellets: 7, pierce: 1, pack: 30, packCost: 45, kind: 'bullet', knock: 150, sfx: 'shotgun' },
     rifle: { name: 'Warden Rifle', desc: 'Accurate automatic. The all-rounder.', cost: 950, dmg: 24, cd: 0.105, mag: 30, reload: 1.5,
       spread: 0.045, speed: 1150, range: 720, pellets: 1, pierce: 0, pack: 120, packCost: 70, kind: 'bullet', knock: 45, sfx: 'rifle' },
@@ -17,7 +17,7 @@
       spread: 0.16, speed: 430, range: 230, pellets: 1, pierce: 99, pack: 360, packCost: 80, kind: 'flame', knock: 0, burn: 3.5, sfx: 'flame' },
     cryo: { name: 'Frostbite', desc: 'Freezing slugs. Everything hit is chilled to half speed for 2.5 s (big ones slow less). Pierces 2.', cost: 1700, dmg: 22, cd: 0.16, mag: 24, reload: 1.8,
       spread: 0.05, speed: 900, range: 560, pellets: 1, pierce: 2, pack: 72, packCost: 90, kind: 'bullet', knock: 10, chill: 2.5, sfx: 'cryo' },
-    launcher: { name: 'Thumper', desc: 'Grenade launcher. Big radius, slow reload.', cost: 1900, dmg: 150, cd: 0.9, mag: 4, reload: 2.4,
+    launcher: { name: 'Thumper', desc: 'Grenade launcher. Big radius, slow reload.', cost: 1900, dmg: 160, cd: 0.9, mag: 4, reload: 2.4,
       spread: 0.02, speed: 620, range: 460, pellets: 1, pierce: 0, pack: 16, packCost: 90, kind: 'grenade', blast: 115, knock: 220, sfx: 'launcher' },
     saw: { name: 'Ripsaw', desc: 'Spinning sawblades that rip through up to 15 zombies and ricochet off the edge of the map.', cost: 2300, dmg: 60, cd: 0.55, mag: 6, reload: 2.0,
       spread: 0.02, speed: 560, range: 620, travel: 1700, pellets: 1, pierce: 14, pack: 24, packCost: 110, kind: 'bullet', knock: 60, bounce: 3, saw: true, sfx: 'saw' },
@@ -29,7 +29,7 @@
       spread: 0, speed: 4200, range: 2000, pellets: 1, pierce: 99, pack: 9, packCost: 160, kind: 'bullet', knock: 160, rail: true, sfx: 'rail' },
   };
   const WEAPON_ORDER = ['pistol', 'smg', 'shotgun', 'rifle', 'sniper', 'flamer', 'cryo', 'launcher', 'saw', 'minigun', 'arc', 'rail'];
-  const MAX_WEAPON_LEVEL = 3;       // each level: +30% damage
+  const MAX_WEAPON_LEVEL = 40;      // far beyond what a run can pay for: the price is the limit (see weaponLevelCost)
   const START_PACKS = 3;           // ammo packs a newly bought gun comes with
   const MAX_PACKS = 8;              // reserve cap, in ammo packs
 
@@ -37,26 +37,27 @@
     wood: { name: 'Barricade', desc: 'Cheap planks. Buys you seconds.', cost: 30, hp: 260, block: true, wall: true },
     steel: { name: 'Steel Wall', desc: 'Four times tougher than wood.', cost: 110, hp: 1000, block: true, wall: true },
     bunker: { name: 'Bunker Wall', desc: 'Reinforced concrete. Three times tougher than steel: one cell that holds a whole flank.', cost: 380, hp: 3000, block: true, wall: true },
-    fence: { name: 'Shock Fence', desc: 'A live wire wall: every zombie that hits it takes a jolt, and small ones are stunned for a moment.', cost: 160, hp: 520, block: true, wall: true, zap: 26 },
+    fence: { name: 'Shock Fence', desc: 'A live wire wall: every zombie that hits it takes a jolt, and small ones are stunned for a moment.', cost: 160, hp: 520, block: true, wall: true, zap: 42 },
     gate: { name: 'Gate', desc: 'Survivors walk through. The dead do not.', cost: 85, hp: 380, block: true, gate: true, wall: true },
     sandbag: { name: 'Sandbags', desc: 'The cheapest wall. Weak, but perfect for plugging a diagonal gap.', cost: 12, hp: 110, block: true, wall: true },
     mud: { name: 'Mud Pit', desc: 'Slows zombies to half speed. No damage, but it never wears out.', cost: 25, hp: 400, block: false },
     beartrap: { name: 'Bear Trap', desc: 'Clamps the first zombie that steps on it: 60 damage and held for 4 s (big ones break free sooner). Single use.', cost: 35, hp: 1, block: false, dmg: 60, hold: 4 },
+    camp: { name: 'Campfire', desc: 'Fortress mode only. Every kill pays the whole team a bonus through each campfire still burning (up to 6). Each one costs more than the last, and zombies will smash it. Gives light.', cost: 80, hp: 320, block: true, glow: 170, fort: true },
     torch: { name: 'Torch', desc: 'A small light (150 radius) so you can see them coming. Zombies walk past it.', cost: 20, hp: 80, block: false, glow: 150 },
     wire: { name: 'Razor Wire', desc: 'Slows whatever crosses it to 60% speed and shreds it a little.', cost: 70, hp: 160, block: false },
     trail: { name: 'Blood Trail', desc: 'Zombies follow the smell: they take a route up to 3x longer to walk along it. Paint a road through your killzone.', cost: 15, hp: 200, block: false },
     ward: { name: 'Warding Totem', desc: 'A pole of skulls the dead will not go near: their routes bend around it (they keep about 100 px away), though nothing stops them.', cost: 400, hp: 500, block: true, wardR: 3.5 },
-    spikes: { name: 'Spike Trap', desc: 'A floor trap: whatever steps on it gets impaled by steel spikes (ignores armour). Resets in 1.2 s; each strike wears it down.', cost: 140, hp: 300, block: false, dmg: 110, cd: 1.2 },
+    spikes: { name: 'Spike Trap', desc: 'A floor trap: whatever steps on it gets impaled by steel spikes (ignores armour). Resets in 1.2 s; each strike wears it down.', cost: 140, hp: 300, block: false, dmg: 180, cd: 1.2 },
     mine: { name: 'Mine', desc: 'One loud surprise. Single use.', cost: 60, hp: 1, block: false },
     lamp: { name: 'Flood Lamp', desc: 'Floods the area with light. Zombies caught in it are exposed: they take 30% more damage.', cost: 60, hp: 120, block: true, light: 300 },
     husk: { name: 'Wyrm Husk', desc: 'A dead length of Bonewyrm. Survivors can step over it; the horde has to climb over, chew through or go around. Rots away at dawn.',
       cost: 0, hp: 500, block: true, walk: true, husk: true },
     lure: { name: 'Noise Lure', desc: 'A blaring radio. Zombies go for it instead of you until it is smashed. Bait them into a killzone.', cost: 120, hp: 600, block: true, lure: true },
-    turret: { name: 'Gun Turret', desc: 'Auto-fires at anything in range. Free ammo.', cost: 500, hp: 320, block: true, walk: true, range: 340, dmg: 13, cd: 0.16 },
-    cannon: { name: 'Mortar Turret', desc: 'Lobs explosive shells into crowds.', cost: 1600, hp: 380, block: true, walk: true, range: 430, dmg: 95, cd: 1.5, blast: 80 },
-    tesla: { name: 'Tesla Coil', desc: 'Zaps and stuns up to four nearby zombies.', cost: 1150, hp: 300, block: true, walk: true, range: 175, dmg: 42, cd: 0.85 },
+    turret: { name: 'Gun Turret', desc: 'Auto-fires at anything in range. Free ammo.', cost: 800, hp: 480, block: true, walk: true, range: 340, dmg: 16, cd: 0.16 },
+    cannon: { name: 'Mortar Turret', desc: 'Lobs explosive shells into crowds.', cost: 2500, hp: 560, block: true, walk: true, range: 430, dmg: 85, cd: 1.5, blast: 80 },
+    tesla: { name: 'Tesla Coil', desc: 'Zaps and stuns up to four nearby zombies.', cost: 1800, hp: 450, block: true, walk: true, range: 175, dmg: 52, cd: 0.85 },
     napalm: { name: 'Napalm Lobber', desc: 'Lobs fuel canisters into the thickest crowd. Each one leaves a pool of fire for 5 seconds.',
-      cost: 2000, hp: 340, block: true, walk: true, range: 470, cd: 2.4, pool: 70, poolT: 5 },
+      cost: 2200, hp: 500, block: true, walk: true, range: 470, cd: 2.4, pool: 70, poolT: 5 },
     leviathan: { name: 'Leviathan Cannon', desc: 'Colossal artillery that shells the thickest crowd anywhere on the map, but only within a 70° arc in the direction you set it facing. Its shells hit harder every night from 10.',
       cost: 10000, hp: 1600, block: true, walk: true, aimed: true, range: 2400, minRange: 300, arc: 0.61, dmg: 1100, cd: 3.2, blast: 210, flight: 1.4 },
     phoenix: { name: 'Phoenix Pyre', desc: 'The last ember, rekindled. Every 30 s at night it erupts in a ring of phoenix fire that sweeps the whole map, burning every zombie, healing every survivor and mending your camp.',
@@ -65,7 +66,7 @@
       cost: 100000, hp: 3000, block: true, walk: true, range: 2400, beamR: 110, beamSpeed: 280, dmg: 400, on: 14, off: 4 },
     hellmouth: { name: 'Hellmouth', desc: 'A colossal flame cannon. Every 12 s it erupts and sweeps a 950 px jet of fire across a 70° arc it is bolted facing (you aim it when placing) and back again, burning everything in its path.',
       cost: 50000, hp: 3500, block: true, walk: true, aimed: true, range: 950, reach: 950, minRange: 40, arc: 0.61, charge: 12, sweep: 5, width: 0.2, dmg: 550, burn: 4, poolEvery: 0.2 },
-    gravity: { name: 'Gravity Well', desc: 'A swirling vortex that drags every zombie within 230 into a tight ring around it. No damage: bunch them up for your splash turrets.', cost: 1800, hp: 900, block: true, walk: true, range: 230, pull: 560, hold: 70 },
+    gravity: { name: 'Gravity Well', desc: 'A swirling vortex that drags every zombie within 230 into a tight ring around it. No damage: bunch them up for your splash turrets.', cost: 2800, hp: 900, block: true, walk: true, range: 230, pull: 560, hold: 70 },
     medic: { name: 'Med Station', desc: 'Heals survivors standing nearby. Survivors walk through it; the dead do not.', cost: 600, hp: 260, block: true, walk: true, range: 110 },
   };
   // A turret for every gun: fires that gun automatically, belt-fed: never runs out of ammo and never reloads.
@@ -73,20 +74,20 @@
   // vs. the hand-held gun: damage and fire delay. Range is the gun's own (no cap: the Sniper Turret reaches 1300). Gun turrets are belt-fed (they never reload), so the guns
   // that used to spend a lot of their time reloading hit a bit softer to keep their value per dollar where it was
   // (mul, measured with `SEEDS=12 npm run turrets`).
-  const GUN_TURRET = { dmg: 0.8, rate: 1.15,
-    mul: { pistol: 1, smg: 0.85, shotgun: 1, rifle: 0.74, sniper: 1, flamer: 1, launcher: 0.76, minigun: 0.88, arc: 0.78, cryo: 1, saw: 1, rail: 1 } };
+  const GUN_TURRET = { dmg: 0.95, rate: 1.15,
+    mul: { pistol: 1, smg: 0.85, shotgun: 1, rifle: 0.74, sniper: 1, flamer: 0.85, launcher: 0.46, minigun: 0.88, arc: 0.78, cryo: 1, saw: 1, rail: 1 } };
   const GT_SHORT = { pistol: 'Pistol', smg: 'SMG', shotgun: 'Shotgun', rifle: 'Rifle', sniper: 'Sniper', flamer: 'Flame',
     launcher: 'Grenade', minigun: 'Minigun', arc: 'Arc', cryo: 'Cryo', saw: 'Saw', rail: 'Rail' };
-  const GT_COST = { pistol: 250, smg: 400, shotgun: 650, rifle: 700, sniper: 1500, flamer: 1500, launcher: 2000, minigun: 1600, arc: 2400, cryo: 1100, saw: 1500, rail: 1800 };
+  const GT_COST = { pistol: 400, smg: 640, shotgun: 1040, rifle: 1120, sniper: 2400, flamer: 2400, launcher: 3200, minigun: 2560, arc: 3840, cryo: 1760, saw: 2400, rail: 2880 };      // a turret is a big purchase: 1.6x the v1 price, for a tougher and harder-hitting gun
   // Burning: a flame puff (Scorcher, Flame Turret) or a napalm pool sets a zombie alight. It burns for a few
   // seconds; touching more fire only refreshes the timer, it never stacks. Fire ignores armour.
-  const BURN = { dps: 14, bigMul: 3, bigR: 25 };
+  const BURN = { dps: 18, bigMul: 3, bigR: 25 };
   const GT_IDS = [];
   for (const w of WEAPON_ORDER) {
     const id = 'gt_' + w;
     GT_IDS.push(id);
     STRUCTS[id] = { name: GT_SHORT[w] + ' Turret', desc: 'Fires a ' + WEAPONS[w].name + ' at anything in range.',
-      cost: GT_COST[w], hp: 320, block: true, walk: true, gun: w };
+      cost: GT_COST[w], hp: 480, block: true, walk: true, gun: w };
   }
   // How each turret really works (shown under it in the shop). Numbers are for an unupgraded turret.
   const TURRET_INFO = {
@@ -144,7 +145,7 @@
   };
   // every turret, cheapest first: used to group them together in the build menus
   const TURRET_IDS = ['turret'].concat(GT_IDS, ['cannon', 'tesla', 'napalm', 'gravity', 'leviathan', 'hellmouth', 'sunlance', 'phoenix']).sort((a, b) => STRUCTS[a].cost - STRUCTS[b].cost);
-  const STRUCT_ORDER = ['sandbag', 'wood', 'steel', 'bunker', 'fence', 'gate', 'mud', 'wire', 'beartrap', 'torch', 'trail', 'ward', 'spikes', 'mine', 'lamp', 'lure', 'medic'].concat(TURRET_IDS);
+  const STRUCT_ORDER = ['camp', 'sandbag', 'wood', 'steel', 'bunker', 'fence', 'gate', 'mud', 'wire', 'beartrap', 'torch', 'trail', 'ward', 'spikes', 'mine', 'lamp', 'lure', 'medic'].concat(TURRET_IDS);
   const TOOLS = {
     move: { name: 'Move', desc: 'Pick up any build and put it somewhere else. Free.' },
     sell: { name: 'Salvage', desc: 'Remove a structure for a partial refund.' },
@@ -266,7 +267,7 @@
   const UNLOCK_AFTER = {};
   for (const n of Object.keys(TIERS)) for (const id of TIERS[n]) UNLOCK_AFTER[id] = +n;
   // available during night `night` (and the day before it)? `all` = dev / terminal switch
-  function unlocked(id, night, all) { return !!all || (UNLOCK_AFTER[id] || 0) < (night || 1); }
+  function unlocked(id, night, all) { if (STRUCTS[id] && STRUCTS[id].fort && !live.fort) return false; return !!all || (UNLOCK_AFTER[id] || 0) < (night || 1); }
   // the next supply drop after `night`: { after, ids } or null
   function nextDrop(night) {
     for (const n of Object.keys(TIERS).map(Number).sort((a, b) => a - b)) if (n >= (night || 1)) return { after: n, ids: TIERS[n] };
@@ -275,9 +276,64 @@
   const itemName = (id) => (WEAPONS[id] || STRUCTS[id] || PERKS[id] || {}).name || id;
   // money with thousands separators: 12,500 / 100,000 / 1,000,000
   function fmt(n) { return Math.floor(+n || 0).toLocaleString('en-US'); }
+  // Gun upgrades compound: every level is +20% damage on top of the last and costs 20% more than the last, so a dollar
+  // buys about the same extra damage at level 20 as at level 1 (the way another turret does).
+  // The first level's price is set per gun from what it actually does (about $9 per point of single-target damage per
+  // second, more for guns that hit many at once), NOT from the gun's shop price: every gun is a sound path to invest in.
+  const UPG = { step: 1.2, first: { pistol: 90, smg: 170, shotgun: 150, rifle: 200, sniper: 270, flamer: 200, cryo: 160, launcher: 290, saw: 230, minigun: 580, arc: 300, rail: 430 } };
+  function weaponMul(lvl) { return Math.pow(UPG.step, lvl || 0); }
   function weaponLevelCost(id, lvl) { // cost to go from lvl -> lvl+1
-    const base = Math.max(WEAPONS[id].cost, 300);
-    return Math.round(base * (0.45 + 0.25 * lvl) / 10) * 10;
+    return Math.round((UPG.first[id] || 250) * Math.pow(UPG.step, lvl) / 10) * 10;
+  }
+  // Milestones: at Mk 6, Mk 11 and Mk 16 a gun gains something new that leans into what makes it itself, so each one stays
+  // strong late for a different reason. `m` changes the gun's stats; the flags it sets are read in sim.js (shoot / updateBullet).
+  const MILESTONES = [5, 10, 15];                 // upgrade levels (Mk = level + 1)
+  const GUN_PERKS = {
+    pistol: [['Dead shot: 12% of shots crit for triple damage', (w) => { w.crit = 0.12; }],
+      ['Hollow points: goes through 2 more zombies, crit chance 24%', (w) => { w.pierce += 2; w.crit = 0.24; }],
+      ['Fan the hammer: fires 40% faster', (w) => { w.cd *= 0.7; }]],
+    smg: [['Drum magazine: 50% more rounds', (w) => { w.mag = Math.round(w.mag * 1.5); }],
+      ['Overpressure: every bullet goes through 1 more zombie', (w) => { w.pierce += 1; }],
+      ['Runaway: fires a third faster', (w) => { w.cd *= 0.75; }]],
+    shotgun: [['Extended shell: 3 more pellets', (w) => { w.pellets += 3; }],
+      ['Concussion: every zombie hit is stunned for a moment', (w) => { w.stunHit = 0.35; }],
+      ['Choke: tighter spread, pellets go through 2 more zombies', (w) => { w.spread *= 0.65; w.pierce += 2; }]],
+    rifle: [['Armour piercing: ignores armour completely', (w) => { w.raw = true; }],
+      ['Marksman: 12% of shots crit for triple damage', (w) => { w.crit = 0.12; }],
+      ['Explosive tip: every 5th round bursts on impact', (w) => { w.blastEvery = 5; w.mini = 60; }]],
+    sniper: [['Solid shot: goes through 6 more zombies and loses nothing on the way', (w) => { w.pierce += 6; w.keep = true; }],
+      ['Smooth bolt: reloads almost twice as fast', (w) => { w.reload *= 0.55; }],
+      ['Shockwave: the first zombie hit bursts, hurting everything round it', (w) => { w.mini = 75; }]],
+    flamer: [['Sticky fuel: its fire burns twice as long', (w) => { w.burn *= 2; }],
+      ['White heat: zombies it lights burn twice as hard', (w) => { w.burnK = 2; }],
+      ['Pressure tank: reaches 40% further', (w) => { w.range *= 1.4; w.speed *= 1.3; }]],
+    cryo: [['Deep cold: the chill lasts twice as long', (w) => { w.chill *= 2; }],
+      ['Brittle: chilled targets take 30% more damage from everything for 3 s', (w) => { w.brittle = 3; }],
+      ['Flash freeze: 1 hit in 4 freezes the target solid', (w) => { w.freeze = 0.25; }]],
+    launcher: [['Big charge: 30% wider blast', (w) => { w.blast *= 1.3; }],
+      ['Cluster: every grenade scatters 3 bomblets', (w) => { w.cluster = 3; }],
+      ['Drum feed: 3 more grenades, reloads a third faster', (w) => { w.mag += 3; w.reload *= 0.65; }]],
+    saw: [['Hardened blade: 3 more ricochets', (w) => { w.bounce += 3; }],
+      ['Diamond edge: never blunts, and cuts through twice as many', (w) => { w.keep = true; w.pierce *= 2; }],
+      ['Twin blades: fires two at once', (w) => { w.pellets = 2; w.spread = 0.12; }]],
+    minigun: [['Harness: no longer slows you while firing', (w) => { w.slowFire = 1; }],
+      ['Tungsten core: goes through 2 more zombies', (w) => { w.pierce += 2; }],
+      ['Overdrive: fires a third faster', (w) => { w.cd *= 0.75; }]],
+    arc: [['Wide arc: jumps to 3 more zombies', (w) => { w.chain += 3; }],
+      ['Paralysis: stuns twice as long', (w) => { w.stunT = 0.6; }],
+      ['Superconductor: the bolt never weakens as it jumps, and reaches further', (w) => { w.keepChain = true; w.range += 120; }]],
+    rail: [['Capacitor bank: one more shot, reloads much faster', (w) => { w.mag += 1; w.reload *= 0.6; }],
+      ['Momentum: hits 20% harder for every zombie it has already gone through', (w) => { w.momentum = 0.2; }],
+      ['Twin rail: fires two spikes side by side', (w) => { w.pellets = 2; w.spread = 0.035; }]],
+  };
+  const gunCache = {};
+  // a gun's real stats at an upgrade level (milestones applied). Level 0, and every turret, is the plain gun.
+  function gunAt(id, lvl) {
+    const tier = lvl >= MILESTONES[2] ? 3 : lvl >= MILESTONES[1] ? 2 : lvl >= MILESTONES[0] ? 1 : 0;
+    if (!tier || !GUN_PERKS[id]) return WEAPONS[id];
+    const key = id + tier;
+    if (!gunCache[key]) { const w = Object.assign({}, WEAPONS[id]); for (let k = 0; k < tier; k++) GUN_PERKS[id][k][1](w); gunCache[key] = w; }
+    return gunCache[key];
   }
   function perkCost(id, lvl) { return PERKS[id].cost * (lvl + 1); }
   // A scouting report from an older version can name enemies that no longer exist (the Burrower): drop them.
@@ -293,19 +349,31 @@
   }
   // Engineer: discounts walls, traps and gear (-8% a level), never turrets: discounting every turret too doubled the
   // whole late-game economy together with the old Scavenger perk.
+  // Fortress mode: the horde only ever comes from the east, onto a strip of ground (grid columns x0.., rows y0..y1).
+  // Kills pay `kill` of the usual bounty; each built Campfire adds `camp` of it back (up to `max`), and the next
+  // Campfire costs `step` times the last. live = what the running game is (set by the sim, and by Mirror on screens).
+  const FORT = { x0: 21, y0: 9, y1: 17, kill: 0.55, camp: 0.13, max: 6, step: 1.5 };
+  const live = { fort: false, camps: 0 };
   function structCost(id, engineerLvl) {
+    if (id === 'camp') return Math.round(STRUCTS.camp.cost * Math.pow(FORT.step, Math.min(live.camps, FORT.max)) / 10) * 10;
     const per = TURRET_IDS.indexOf(id) >= 0 ? 0 : 0.08;
     return Math.max(1, Math.round(STRUCTS[id].cost * (1 - per * (engineerLvl || 0))));
   }
 
+  // v3 balance: smaller hordes of tougher zombies. HORDE scales how many come; each ordinary zombie has 1/HORDE the health
+  // and pays 1/HORDE the money, so a night is the same total fight with room to move between them.
+  // DROP: part of every bounty is left on the ground as cash someone has to walk over (it expires).
+  const HORDE = 0.6;
+  const DROP = { share: 0.23, chance: 0.12, big: 150, life: 30, reach: 34 };      // share of bounty moved into drops; small zombies drop now and then, big ones always
   const GD = {
     CELL: 40, GW: 48, GH: 27, W: 1920, H: 1080,
     WEAPONS, WEAPON_ORDER, MAX_WEAPON_LEVEL, MAX_PACKS, START_PACKS,
     STRUCTS, STRUCT_ORDER, TOOLS, PERKS, PERK_ORDER, MAX_PERK_LEVEL, ITEMS, RETIRED_PERKS,
     ZOMBIES, DIFFICULTY, PLAYER_COLORS,
     START_MONEY: 350,          // covers the smaller early nights (less kill money) plus a little head start
+    HORDE, DROP,
     GUN_TURRET, GT_IDS, TURRET_IDS, TURRET_INFO, BURN,
-    weaponLevelCost, perkCost, structCost, turretRange, cleanForecast, TIERS, UNLOCK_AFTER, unlocked, nextDrop, itemName, fmt,
+    FORT, live, weaponLevelCost, weaponMul, UPG, MILESTONES, GUN_PERKS, gunAt, perkCost, structCost, turretRange, cleanForecast, TIERS, UNLOCK_AFTER, unlocked, nextDrop, itemName, fmt,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = GD;

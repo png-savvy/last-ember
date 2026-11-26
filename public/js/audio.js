@@ -334,6 +334,7 @@
     explosion: (d) => { tone(d, { f0: 95, f1: 30, dur: 0.8, vol: 0.9 }); tone(d, { wave: 'triangle', f0: 220, f1: 60, dur: 0.3, vol: 0.35 });
       tick(d, { f: 900, q: 0.4, type: 'lowpass', dur: 0.25, vol: 0.35 }); },
     structHit: (d) => { const f = R(300, 360); tone(d, { f0: f, f1: f * 0.8, dur: 0.06, vol: 0.2 }); tone(d, { f0: f * 1.6, dur: 0.04, vol: 0.08 }); },
+    fireLow: (d) => { tone(d, { wave: 'square', f0: 520, f1: 390, dur: 0.5, vol: 0.2, lp: 1800 }); },
     fireHit: (d) => { const f = R(140, 190); tone(d, { wave: 'triangle', f0: f, f1: f * 0.6, dur: 0.12, vol: 0.28, lp: 900 });
       for (let i = 0; i < 3; i++) blast(d, { type: 'bandpass', f0: R(2500, 4000), q: 4, dur: 0.02, vol: 0.12, delay: R(0.02, 0.15) }); },
     fireOut: (d) => { blast(d, { type: 'bandpass', f0: 1800, f1: 400, q: 0.5, dur: 1.4, vol: 0.35, attack: 0.05 }); tone(d, { f0: 70, f1: 30, dur: 1.2, vol: 0.4 }); },
@@ -431,7 +432,7 @@
     structHit: 0.1, arc: 0.08, explosion: 0.08, hurt: 0.15, build: 0.06, deny: 0.2, acid: 0.1, scream: 0.4, leap: 0.12, land: 0.12,
     split: 0.1, brood: 0.3, surface: 0.15, reload: 0.08, swap: 0.08 };
 
-  const KEY_SFX = { gorewyrm: 1, nova: 1, supply: 1, sunOn: 1, stomp: 1, emp: 1, hellStart: 1, raise: 1, fireOut: 1, fireHit: 1, nightStart: 1, dawn: 1, boss: 1, over: 1, down: 1, revive: 1, elite: 1, explosion: 1, deny: 1, buy: 1, wyrm: 1, sever: 1, wyrmDie: 1 };
+  const KEY_SFX = { gorewyrm: 1, nova: 1, supply: 1, sunOn: 1, stomp: 1, emp: 1, hellStart: 1, raise: 1, fireOut: 1, fireHit: 1, fireLow: 1, nightStart: 1, dawn: 1, boss: 1, over: 1, down: 1, revive: 1, elite: 1, explosion: 1, deny: 1, buy: 1, wyrm: 1, sever: 1, wyrmDie: 1 };
   const VOICE_CAP = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') ? 6 : 10;   // per 0.1 s
   const burst = { t: 0, n: 0 };
   function play(name, x, key) {
@@ -800,7 +801,7 @@
   function event(e) {
     switch (e.type) {
       case 'shot': shot(e.wid, e.x); break;
-      case 'fireHit': case 'fireOut':
+      case 'fireHit': case 'fireOut': case 'fireLow':
       case 'hit': case 'die': case 'explosion': case 'acid': case 'structHit': case 'structDie': case 'hurt':
       case 'scream': case 'leap': case 'land': case 'surface': case 'charge': case 'split': case 'brood':
         play(e.type, e.x); break;
@@ -821,6 +822,7 @@
       case 'stomp': play('stomp', e.x); break;
       case 'crit': play('crit', e.x); break;
       case 'wyrm': play(e.ztype === 'gorewyrm' ? 'gorewyrm' : 'wyrm'); break;
+      case 'cash': play('sell', e.x); break;
       case 'sell': case 'down': case 'revive': case 'slam': case 'boss': case 'over': case 'elite': case 'wyrmDie':
         play(e.type); break;
       case 'sever':

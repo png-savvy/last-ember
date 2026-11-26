@@ -266,6 +266,7 @@ const TERM_HELP = [
   'resurrect            carry on your last lost run from its last autosave',
   'graveyard            list lost runs;  resurrect <n> picks one',
   'money on|off         infinite funds',
+  'fortress on|off      Fortress mode (lobby only)',
   'cash <n>             everyone starts the next game with $n extra',
   'night <n>            start the next game on night n',
   'wyrm on|off          a Bonewyrm every night from 10',
@@ -298,6 +299,7 @@ function runTerminal(line) {
       if (!sim.active().length) return ['Somebody has to be in the waiting room first.'];
       return loadSave(x.id, true) ? ['It rises again: ' + x.label.replace(/^(Autosave|Continue) · /, '') + '.'] : ['That run could not be brought back.'];
     }
+    case 'fortress': if (sim.phase !== 'lobby') return ['Only in the lobby.']; sim.fortress = onOff(arg, sim.fortress); return ['Fortress mode ' + (sim.fortress ? 'ON' : 'OFF') + '.'];
     case 'money': sim.dev.money = onOff(arg, sim.dev.money); return ['Infinite funds ' + (sim.dev.money ? 'ON' : 'OFF') + '.'];
     case 'cash': {
       const n = Math.max(0, Math.min(1e6, parseInt(arg, 10) || 0));
@@ -329,9 +331,9 @@ function toLobby() {
   sim.toLobby();
 }
 
-const GLOBAL = new Set(['speed', 'term', 'resume', 'start', 'again', 'quit', 'pause', 'diff', 'devMoney', 'devNight', 'forceNight', 'view', 'kick', 'save', 'load', 'delSave', 'makeHost', 'devWyrm']);
+const GLOBAL = new Set(['speed', 'term', 'resume', 'start', 'again', 'quit', 'pause', 'diff', 'mode', 'devMoney', 'devNight', 'forceNight', 'view', 'kick', 'save', 'load', 'delSave', 'makeHost', 'devWyrm']);
 // in the waiting room only the host (or a big screen) may run these
-const HOST_ONLY = new Set(['term', 'resume', 'start', 'diff', 'devMoney', 'devNight', 'devWyrm', 'kick', 'load', 'delSave', 'makeHost']);
+const HOST_ONLY = new Set(['term', 'resume', 'start', 'diff', 'mode', 'devMoney', 'devNight', 'devWyrm', 'kick', 'load', 'delSave', 'makeHost']);
 function act(c, pid, a, v) {
   if (GLOBAL.has(a)) {
     if (sim.phase === 'lobby' && HOST_ONLY.has(a) && !isHost(c)) {
@@ -359,6 +361,7 @@ function act(c, pid, a, v) {
         break;
       case 'pause': setPaused(v === undefined ? !paused : !!v); break;
       case 'diff': if (GD.DIFFICULTY[v] && sim.phase === 'lobby') sim.difficulty = v; break;
+      case 'mode': if (sim.phase === 'lobby') sim.fortress = v === 'fortress'; break;
       case 'devMoney': sim.dev.money = v === undefined ? !sim.dev.money : !!v; break;
       case 'devWyrm': sim.dev.wyrm = v === undefined ? !sim.dev.wyrm : !!v; break;
       case 'devNight': if (sim.phase === 'lobby') sim.dev.startNight = Math.max(1, Math.min(99, v | 0)); break;
@@ -479,7 +482,7 @@ function routeEvents() {
 }
 
 function meta() {
-  const m = { diff: sim.difficulty, dev: sim.dev, paused, speed, v: PROTO, build: BUILD, now: Math.round(steady()) };
+  const m = { diff: sim.difficulty, fort: !!sim.fortress, dev: sim.dev, paused, speed, v: PROTO, build: BUILD, now: Math.round(steady()) };
   if (stalls.length) m.stalls = stalls.slice(-6);
   if (sim.phase === 'lobby') { m.saves = saveList; m.leader = leader(); m.roster = lobbyRoster(); }
   if (sim.phase === 'over') {
@@ -560,7 +563,7 @@ function reloadRules() {
   }
   try {
     const ns = new S2();
-    ns.difficulty = sim.difficulty; ns.dev = sim.dev;
+    ns.difficulty = sim.difficulty; ns.fortress = sim.fortress; ns.dev = sim.dev;
     ns.players = sim.players;                       // same survivor objects: owners, inputs and ids carry over
     if (sim.phase === 'day' || sim.phase === 'night') {
       const state = JSON.parse(JSON.stringify(sim.serialize()));
@@ -621,7 +624,7 @@ function handOver() {
   try {
     fs.mkdirSync(SAVE_DIR, { recursive: true });
     const live = { at: Date.now(), port: PORT, paused, speed, curAuto, leaderId, state: (sim.phase === 'day' || sim.phase === 'night') ? sim.serialize() : null,
-      diff: sim.difficulty, dev: sim.dev };
+      diff: sim.difficulty, fort: !!sim.fortress, dev: sim.dev };
     fs.writeFileSync(LIVE_FILE, JSON.stringify(live));
   } catch (e) { console.error('could not save the game for the restart:', e.message); return; }
   note('Server update: back in a second, the game carries on');
@@ -633,7 +636,7 @@ function handOver() {
   try { live = JSON.parse(fs.readFileSync(LIVE_FILE, 'utf8')); fs.unlinkSync(LIVE_FILE); } catch (e) { return; }
   if (!live || Date.now() - live.at > 5 * 60 * 1000) return;
   if (live.port && !PORT_FIXED) PORT = live.port;          // come back on the same address
-  sim.difficulty = live.diff || sim.difficulty; sim.dev = Object.assign(sim.dev, live.dev || {});
+  sim.difficulty = live.diff || sim.difficulty; if (!live.state) sim.fortress = !!live.fort; sim.dev = Object.assign(sim.dev, live.dev || {});
   if (live.state && sim.load(live.state)) {           // everyone is "away" until their screen reconnects a moment later
     curAuto = live.curAuto || curAuto; leaderId = live.leaderId || null;
     speed = live.speed || 1; paused = !!live.paused;

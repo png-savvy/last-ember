@@ -13,7 +13,7 @@ function checkInvariants(sim) {
     assert(isFinite(p.money) && p.money >= 0, 'money sane ' + p.money);
     for (const id of p.order) {
       const o = p.weapons[id];
-      assert(o.mag >= 0 && o.mag <= GD.WEAPONS[id].mag, 'mag sane ' + id + ' ' + o.mag);
+      assert(o.mag >= 0 && o.mag <= GD.gunAt(id, o.lvl).mag, 'mag sane ' + id + ' ' + o.mag);
       assert(o.reserve >= 0, 'reserve sane');
     }
   }
@@ -102,7 +102,7 @@ const kinds = new Set([...c.builtKinds, ...d.builtKinds]);
 console.log('events seen:', [...seen].sort().join(' '));
 console.log('built kinds:', [...kinds].sort().join(' '));
 assert(c.sim.night > 16 || c.sim.phase === 'over', 'cheat run progressed');
-for (const k of GD.STRUCT_ORDER.concat(Object.keys(GD.TOOLS), ['drop'])) assert(kinds.has(k), 'built ' + k);
+for (const k of GD.STRUCT_ORDER.concat(Object.keys(GD.TOOLS), ['drop'])) if (!(GD.STRUCTS[k] && GD.STRUCTS[k].fort)) assert(kinds.has(k), 'built ' + k);   // Fortress-only builds: test/fortress.js
 
 // ---- focused checks for the newer features
 {

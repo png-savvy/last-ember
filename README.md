@@ -3,6 +3,55 @@
 Couch co-op zombie defense. The game runs on the server; **any device** that opens the URL gets the main menu
 and can play. A shared TV / PC screen is optional.
 
+## Fortress mode
+
+Pick **Fortress** next to the difficulty in the lobby (big screen or the host's phone; terminal: `fortress on`).
+
+- The horde always comes from the **east**, onto a strip of ground 27 cells long and 9 deep with your fire at the west
+  end. Nothing is built, and nobody walks, outside the strip.
+- Kills pay **55%** of the usual bounty. The rest comes from **Campfires** (Build menu, Fortress only): every kill
+  pays the whole team 13% of its bounty through each Campfire still burning, automatically, no collecting.
+  3 Campfires = 94% of open-field income, 4 = 107%, 6 (the limit) = 133%.
+- Each Campfire costs more than the last ($80, 120, 180, 270, 410, 610), takes a cell of the strip, and zombies smash
+  it (320 hp). A lost one stops paying and the price drops back a step.
+- Same horde, same nights, same main fire. Numbers: `FORT` in `public/js/data.js`; check with `node test/fortress.js`.
+
+## Balance (v3)
+
+- **Smaller hordes, tougher zombies:** 40% fewer zombies a night; each ordinary one has about 1.67x the health and pays
+  1.67x the money, so a night is the same total fight with room to walk between them. Bosses and other one-offs are unchanged.
+- **Cash drops:** 23% of every bounty is left on the ground instead of paid on the kill. Ordinary zombies drop a bundle
+  about one kill in eight; mini-bosses and bosses always do. Walk over it to take it. It blinks and rots after 30 s of
+  night, survives the day, and is gone when the next night starts.
+- **Sidearm:** half the fire rate, double the damage (30 a shot, 6-round magazine): the same damage per second.
+- **Turrets are a big purchase:** about 1.6x the price (Gun Turret $800, Pistol Turret $400 ... Arc Turret $3,840, Mortar
+  $2,500, Tesla $1,800, Napalm $2,200, Gravity Well $2,800), with 1.5x the health and roughly 20% more damage each.
+  The four giant weapons keep their prices.
+- **Guns you hold scale as well as turrets do:** every level is +20% damage on top of the last and costs 20% more than
+  the last, so a dollar buys about the same extra damage at any level. The first level is priced per gun from what the
+  gun actually does (`UPG.first`: Sidearm $90 ... Reaper Minigun $580). Levels go to Mk 41.
+- **Every gun gains a new ability at Mk 6, Mk 11 and Mk 16** (shown on its shop card), so each one stays worth
+  upgrading late for a different reason:
+
+  | Gun | Mk 6 | Mk 11 | Mk 16 | Late-game job |
+  |---|---|---|---|---|
+  | Sidearm | 12% crits (x3) | pierces 2 more, 24% crits | fires 40% faster | cheapest path, crit gun |
+  | Buzzer SMG | 50% bigger magazine | pierces 1 more | fires a third faster | cheap sustained fire |
+  | Boomstick | 3 more pellets | stuns what it hits | tight choke, pierces 2 more | close-range crowd stopper |
+  | Warden Rifle | ignores armour | 12% crits | every 5th round explodes | best single-target value, armour killer |
+  | Longshot | pierces 6 more at full damage | reloads almost 2x faster | first hit bursts | long lines, big targets |
+  | Scorcher | fire lasts 2x | burns 2x as hard | 40% more reach | most crowd damage per dollar up close |
+  | Frostbite | chill lasts 2x | chilled take +30% from everyone | 1 hit in 4 freezes solid | support: makes the whole team hit harder |
+  | Thumper | 30% wider blast | 3 bomblets per grenade | 3 more grenades, faster reload | area damage |
+  | Ripsaw | 3 more ricochets | never blunts, cuts 2x as many | two blades | corridors and walls |
+  | Reaper Minigun | no slow while firing | pierces 2 more | fires a third faster | highest raw damage, highest price |
+  | Arc Caster | jumps to 3 more | stuns 2x as long | bolt never weakens, more reach | crowd control |
+  | Railspike | 1 more shot, fast reload | +20% per zombie already pierced | two spikes | deletes a column |
+
+  Mounted on a turret a gun is always the plain Mk 1. Check with `node test/guns.js` (damage of every gun at every
+  milestone into a crowd).
+- To retune: `HORDE` and `DROP` in `public/js/data.js`; `npm run balance` prints early income, `npm run turrets` turret value.
+
 ## Play
 
     npm start          (runs run.js: it restarts the server by itself, game and all, when server.js changes)
@@ -45,7 +94,9 @@ to lay a whole line.
   supply drop greyed out with stats and prices. Gore: Full / Reduced / Off in the Audio panel (phone: gear menu).
 - **Guard the campfire.** Zombies go for whatever is closest: a survivor, a Noise Lure or the campfire. If the
   horde smashes the fire out, the run is lost. It gets tougher every night and is fully restored at dawn; a bar
-  under it shows its health once it is being hit.
+  under it and at the top of the screen shows its health once it is hit, every blow shows its damage, and it is
+  called out at 75 / 50 / 25 / 10%. Big zombies (Juggernaut, Broodmother, Gorewyrm, Abomination, Colossus) rear back
+  for a moment before each blow on the fire: a red ring closes on it, and a stun in that moment cancels the blow.
 - Zombies that bump into a turret, or run head-on into a wall, lock onto it and tear it down before moving on
   (unless a survivor comes within reach). The Abomination still spares walls; Leapers vault single walls instead.
 - In daylight survivors walk straight through every wall. Gates, turrets and Med Stations can be walked through

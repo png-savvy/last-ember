@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "node test/bot.js && node test/server-smoke.js && node test/autosave.js",
+    "check": "node test/quiet.js",
+    "test": "node test/bot.js && node test/server-smoke.js && node test/autosave.js && node test/guns.js && node test/fortress.js",
     "start": "node run.js",
     "balance": "node test/earnings.js",
     "turrets": "node test/turrets.js"

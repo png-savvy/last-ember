@@ -672,6 +672,30 @@
         g.fillStyle = '#c3cbd4';
         for (let i = 0; i < 10; i++) { const a = i * TAU / 10; g.beginPath(); g.moveTo(20 + Math.cos(a - 0.14) * 12, 20 + Math.sin(a - 0.14) * 12); g.lineTo(20 + Math.cos(a) * 6.5, 20 + Math.sin(a) * 6.5); g.lineTo(20 + Math.cos(a + 0.14) * 12, 20 + Math.sin(a + 0.14) * 12); g.fill(); }
         g.fillStyle = '#7a1a12'; g.beginPath(); g.arc(20, 20, 3.4, 0, TAU); g.fill();
+      } else if (id === 'camp') {                     // Fortress campfire seen from above: scorched earth, a stone ring, a star of logs, an ember bed
+        let gr = g.createRadialGradient(20, 20, 2, 20, 20, 19);
+        gr.addColorStop(0, 'rgba(10,7,5,0.9)'); gr.addColorStop(0.7, 'rgba(18,13,9,0.55)'); gr.addColorStop(1, 'rgba(18,13,9,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(20, 20, 19, 0, TAU); g.fill();
+        for (let i = 0; i < 11; i++) {                // stones: dark underside, lit top, each a little different
+          const a = i * TAU / 11 + 0.3, q = Math.sin(i * 12.9898) * 43758.5453, f = q - Math.floor(q);
+          const sx = 20 + Math.cos(a) * (14.2 + f), sy = 20 + Math.sin(a) * (14.2 + f), rw = 3.6 + f * 1.6, rh = 2.9 + (1 - f) * 1.2;
+          g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.ellipse(sx + 0.9, sy + 1.2, rw, rh, a + f, 0, TAU); g.fill();
+          g.fillStyle = ['#4b4844', '#5a5651', '#433f3b'][i % 3]; g.beginPath(); g.ellipse(sx, sy, rw, rh, a + f, 0, TAU); g.fill();
+          g.fillStyle = 'rgba(190,180,165,0.33)'; g.beginPath(); g.ellipse(sx - 0.8, sy - 0.9, rw * 0.55, rh * 0.5, a + f, 0, TAU); g.fill();
+          g.fillStyle = 'rgba(255,130,40,0.2)'; g.beginPath(); g.ellipse(sx - Math.cos(a) * 1.6, sy - Math.sin(a) * 1.6, rw * 0.6, rh * 0.5, a + f, 0, TAU); g.fill();   // firelight on the inner face
+        }
+        g.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {                 // logs, charred toward the middle
+          const a = 0.5 + i * TAU / 6, cx = Math.cos(a) * 10.5, cy = Math.sin(a) * 10.5;
+          g.strokeStyle = '#1a110a'; g.lineWidth = 5.6; g.beginPath(); g.moveTo(20 - cx, 20 - cy); g.lineTo(20 + cx, 20 + cy); g.stroke();
+          g.strokeStyle = '#4a321c'; g.lineWidth = 3.6; g.beginPath(); g.moveTo(20 - cx, 20 - cy); g.lineTo(20 + cx, 20 + cy); g.stroke();
+          g.strokeStyle = '#6b4a2a'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(20 - cx - 0.8, 20 - cy - 0.9); g.lineTo(20 + cx - 0.8, 20 + cy - 0.9); g.stroke();
+          g.strokeStyle = '#120b07'; g.lineWidth = 4.4; g.beginPath(); g.moveTo(20 - cx * 0.42, 20 - cy * 0.42); g.lineTo(20 + cx * 0.42, 20 + cy * 0.42); g.stroke();
+          for (const e of [-1, 1]) { g.fillStyle = '#8a6a44'; g.beginPath(); g.arc(20 + cx * e, 20 + cy * e, 2.1, 0, TAU); g.fill(); g.fillStyle = '#5a3f24'; g.beginPath(); g.arc(20 + cx * e, 20 + cy * e, 1, 0, TAU); g.fill(); }
+        }
+        gr = g.createRadialGradient(20, 20, 0, 20, 20, 8);
+        gr.addColorStop(0, 'rgba(255,190,80,0.95)'); gr.addColorStop(0.5, 'rgba(230,90,20,0.7)'); gr.addColorStop(1, 'rgba(120,30,5,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(20, 20, 8, 0, TAU); g.fill();
       } else if (id === 'torch') {
         g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(22, 25, 8, 5, 0, 0, TAU); g.fill();
         g.fillStyle = '#4a3420'; g.fillRect(18, 14, 4, 16);
@@ -1061,8 +1085,13 @@
           break;
         }
         case 'sell': this.floatText(e.x, e.y - 12, '+$' + GD.fmt(e.v), '#ffd23f'); break;
+        case 'cash': this.floatText(e.x, e.y - 14, '+$' + GD.fmt(e.v), '#ffd23f'); for (let i = 0; i < 6; i++) { const q = rand(0, TAU), sp = rand(40, 130); this.part({ k: 'spark', x: e.x, y: e.y, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp - 30, life: 0.3, max: 0.3, size: 1.6, c: '#ffe07a' }); } break;
+        case 'fireWind': (this.marks || (this.marks = [])).push({ x: FIRE.x, y: FIRE.y, r: e.r || 60, life: e.t || 0.7, max: e.t || 0.7 }); break;
+        case 'fireLow': this.floatText(W / 2, 210, 'CAMPFIRE AT ' + e.pct + '%', '#ff5a4f', true); break;
         case 'fireHit': {
-          for (let i = 0; i < 8; i++) {
+          this.fireHitAt = this.time;
+          if (e.v) this.floatText(FIRE.x + rand(-14, 14), FIRE.y - 34, '-' + GD.fmt(e.v), e.big ? '#ff5a4f' : '#ff9d6a', !!e.big);
+          for (let i = 0; i < (e.big ? 22 : 8); i++) {
             const a = rand(0, TAU), s = rand(60, 200);
             this.part({ k: 'ember', x: FIRE.x, y: FIRE.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, life: rand(0.4, 0.9), max: 0.9, size: rand(1.5, 3) });
           }
@@ -1340,7 +1369,7 @@
 
     // ---------------------------------------------------------- entities
     drawStruct(c, s, alpha, noBase) {
-      if (this.lk && this.lk.struct && this.lk.struct(this, c, s, alpha, noBase)) return;
+      if (s.id !== 'camp' && this.lk && this.lk.struct && this.lk.struct(this, c, s, alpha, noBase)) return;
       const def = GD.STRUCTS[s.id];
       c.globalAlpha = alpha === undefined ? 1 : alpha;
       if (!noBase) c.drawImage(this.sprite(s.id), s.cx * CELL, s.cy * CELL, CELL, CELL);
@@ -2024,7 +2053,7 @@
         }
       }
       for (const st of sim.structs) {
-        if (st.id === 'torch') L = Math.max(L, (1 - Math.hypot(x - st.x, y - st.y) / GD.STRUCTS.torch.glow) * 1.4);
+        if (st.id === 'torch' || st.id === 'camp') L = Math.max(L, (1 - Math.hypot(x - st.x, y - st.y) / GD.STRUCTS[st.id].glow) * 1.4);
         if (st.id === 'lamp') L = Math.max(L, (1 - Math.hypot(x - st.x, y - st.y) / GD.STRUCTS.lamp.light) * 1.6);
         else if (AIMS(st.id)) {
           const dx = x - st.x, dy = y - st.y, d = Math.hypot(dx, dy);
@@ -2082,7 +2111,7 @@
       }
       for (const s of sim.structs) {
         if (s.id === 'lamp') this.glow(l, s.x, s.y, GD.STRUCTS.lamp.light, 1);
-        else if (s.id === 'torch') this.glow(l, s.x, s.y, GD.STRUCTS.torch.glow * (1 + 0.06 * Math.sin(this.time * 11 + s.uid)), 0.95);
+        else if (s.id === 'torch' || s.id === 'camp') this.glow(l, s.x, s.y, GD.STRUCTS[s.id].glow * (1 + 0.06 * Math.sin(this.time * 11 + s.uid)), 0.95);
         else if (s.id === 'lure') this.glow(l, s.x, s.y, 60, 0.5);
         else if (AIMS(s.id)) this.cone(l, s.x, s.y, s.ang, 300, 0.4, 0.5);
         else if (s.id === 'tesla') this.glow(l, s.x, s.y, s.flash > 0 ? 200 : 70, 0.7);
@@ -2185,7 +2214,7 @@
       for (const s of sim.structs) if (!GD.STRUCTS[s.id].block) this.drawStruct(c, s);
       for (const p of sim.players) if (!p.away && p.down) this.drawPlayer(c, p);
       c.fillStyle = 'rgba(0,0,0,0.3)';                          // a shadow under every solid build, drawn first so none falls on a neighbour
-      for (const s of sim.structs) if (GD.STRUCTS[s.id].block) c.fillRect(s.cx * CELL + 5, s.cy * CELL + 6, CELL, CELL);
+      for (const s of sim.structs) if (GD.STRUCTS[s.id].block && s.id !== 'camp') c.fillRect(s.cx * CELL + 5, s.cy * CELL + 6, CELL, CELL);
       for (const s of sim.structs) if (GD.STRUCTS[s.id].block) this.drawStruct(c, s);
       if (this.crate) this.drawCrate(c, this.crate);
 
@@ -2306,6 +2335,19 @@
       const fireK = sim.fireMax ? clamp(sim.fireHp / sim.fireMax, 0, 1) : 1;
       const fireS = sim.phase === 'over' && fireK <= 0 ? 0 : 0.45 + 0.55 * fireK;
       if (!inkStyle) this.drawHot(c, fireS);
+      // Fortress campfires burn like the main fire (smaller, guttering as they are beaten down) and throw embers
+      for (const st of sim.structs) {
+        if (st.id !== 'camp' || st.dead) continue;
+        const k = 0.36 + 0.3 * clamp(st.hp / (st.maxhp || 1), 0, 1), u = (st.uid || 0) * 1.7;
+        c.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 5; i++) {
+          const ph = this.time * (5 + i) + i * 2.1 + u, r = (15 - i * 2.2 + Math.sin(ph) * 2.5) * k;
+          c.globalAlpha = 0.5; c.fillStyle = ['#c8401a', '#ff7a2a', '#ff9d3c', '#ffd070', '#fff0c0'][i];
+          c.beginPath(); c.arc(st.x + Math.sin(ph * 0.7) * 2.4, st.y - i * 1.6 + Math.cos(ph) * 1.6, Math.max(1.5, r), 0, TAU); c.fill();
+        }
+        c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+        if (Math.random() < 0.06) this.part({ k: 'ember', x: st.x + rand(-5, 5), y: st.y + rand(-4, 4), vx: rand(-14, 14), vy: rand(-46, -18), life: rand(0.5, 1.1), max: 1.1, size: rand(1, 2.1) });
+      }
       // Leviathan target markers: a red circle that tightens until the shell lands
       if (this.marks && this.marks.length) {
         for (const mk of this.marks) {
@@ -2317,9 +2359,22 @@
           c.beginPath(); c.moveTo(mk.x - q, mk.y); c.lineTo(mk.x + q, mk.y); c.moveTo(mk.x, mk.y - q); c.lineTo(mk.x, mk.y + q); c.stroke();
         }
       }
+      // Fortress mode: only the strip is in play; the rest of the map is shut off
+      if (GD.live.fort && sim.phase !== 'lobby') {
+        const F = GD.FORT, fx = F.x0 * CELL, fy0 = F.y0 * CELL, fy1 = (F.y1 + 1) * CELL;
+        c.fillStyle = 'rgba(4,5,8,0.72)';
+        c.fillRect(0, 0, W, fy0); c.fillRect(0, fy1, W, H - fy1); c.fillRect(0, fy0, fx, fy1 - fy0);
+        c.strokeStyle = 'rgba(255,190,110,0.35)'; c.lineWidth = 3; c.setLineDash([14, 10]);
+        c.beginPath(); c.moveTo(W, fy0); c.lineTo(fx, fy0); c.lineTo(fx, fy1); c.lineTo(W, fy1); c.stroke(); c.setLineDash([]);
+      }
       // campfire health: shown once the horde starts hitting it
       if (sim.phase === 'night' && sim.fireMax && sim.fireHp < sim.fireMax) {
-        const bw = 64, bx = FIRE.x - bw / 2, by = FIRE.y + 30;
+        const bw = 104, bx = FIRE.x - bw / 2, by = FIRE.y + 30;
+        const hot = 1 - clamp((this.time - (this.fireHitAt === undefined ? -9 : this.fireHitAt)) / 1.2, 0, 1);
+        if (hot > 0) {                                     // being hit right now: a red ring beats round the fire
+          c.strokeStyle = `rgba(255,50,35,${0.75 * hot})`; c.lineWidth = 4;
+          c.beginPath(); c.arc(FIRE.x, FIRE.y, 44 + 10 * (1 - hot), 0, TAU); c.stroke();
+        }
         c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(bx - 2, by - 2, bw + 4, 9);
         c.fillStyle = fireK > 0.5 ? '#ffb54a' : fireK > 0.25 ? '#ff7a2a' : (Math.floor(this.time * 6) % 2 ? '#ff2a1a' : '#ffd0a0');
         c.fillRect(bx, by, bw * fireK, 5);
@@ -2356,6 +2411,19 @@
         }
         this.drawHot(c, fireS);
       }
+      // dropped cash: a small bundle of notes with a glint, bright enough to find in the dark (it blinks when about to rot away)
+      if (sim.cash && sim.cash.length) {
+        for (const k of sim.cash) {
+          if (k.old && Math.sin(this.time * 14) < 0) continue;
+          const bob = Math.sin(this.time * 4 + k.id) * 1.5, s2 = k.v >= 200 ? 1.35 : 1;
+          c.globalCompositeOperation = 'lighter'; this.glow(c, k.x, k.y, 26 * s2, 0.28 + 0.12 * Math.sin(this.time * 5 + k.id), '255,214,90'); c.globalCompositeOperation = 'source-over';
+          c.save(); c.translate(k.x, k.y + bob); c.scale(s2, s2); c.rotate(((k.id * 37) % 60 - 30) / 100);
+          c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(-8, -3, 18, 11);
+          for (let i = 0; i < 3; i++) { c.fillStyle = ['#2f6b3c', '#3f8a4e', '#57a866'][i]; c.fillRect(-9 + i, -5 - i * 1.5, 17, 9); c.strokeStyle = 'rgba(10,30,14,0.8)'; c.lineWidth = 0.8; c.strokeRect(-9 + i, -5 - i * 1.5, 17, 9); }
+          c.fillStyle = '#ffe07a'; c.font = 'bold 8px "Segoe UI", sans-serif'; c.textAlign = 'center'; c.fillText('$', 1.5, -0.5);
+          c.restore();
+        }
+      }
       if (this.lk && this.lk.over) this.lk.over(this, c, sim);
       // things that glow through the dark
       c.globalCompositeOperation = 'lighter';
@@ -2388,6 +2456,7 @@
       }
       for (const s of sim.structs) {
         if (s.id === 'lamp') this.glow(c, s.x, s.y, 46, 0.7, '255,240,190');
+        else if (s.id === 'camp') this.glow(c, s.x, s.y - 4, 44 + 6 * Math.sin(this.time * 11 + s.uid), 0.85, '255,160,60');
         else if (s.id === 'torch') this.glow(c, s.x, s.y - 4, 30 + 4 * Math.sin(this.time * 13 + s.uid), 0.8, '255,170,70');
         else if (AIMS(s.id) && s.flash > 0) { c.globalAlpha = 0.9; c.fillStyle = '#ffe0a0'; c.beginPath(); c.arc(s.x + Math.cos(s.ang) * 24, s.y + Math.sin(s.ang) * 24, rand(4, 8), 0, TAU); c.fill(); }
         else if (s.id === 'tesla') { c.globalAlpha = 0.5 + 0.3 * Math.sin(this.time * 9 + s.uid); c.fillStyle = '#9fe0ff'; c.beginPath(); c.arc(s.x, s.y, s.flash > 0 ? 9 : 4.5, 0, TAU); c.fill(); }
@@ -2662,6 +2731,21 @@
         c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(W / 2 - w / 2, 60, w, 12);
         c.fillStyle = '#b3261e'; c.fillRect(W / 2 - w / 2 + 2, 62, (w - 4) * f, 8);
         font(16, '600'); text(left + ' remaining', W / 2, 92, '#e8e8e8');
+        // the campfire is the run: once it is hurt its health sits at the top of every screen
+        if (sim.fireMax && sim.fireHp < sim.fireMax) {
+          const k = clamp(sim.fireHp / sim.fireMax, 0, 1), cw = 300, cy = 104;
+          const hot = 1 - clamp((this.time - (this.fireHitAt === undefined ? -9 : this.fireHitAt)) / 1.2, 0, 1);
+          const blink = Math.floor(this.time * 6) % 2;
+          c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(W / 2 - cw / 2, cy, cw, 14);
+          c.fillStyle = k > 0.5 ? '#ffb54a' : k > 0.25 ? '#ff7a2a' : (blink ? '#ff2a1a' : '#ffd0a0');
+          c.fillRect(W / 2 - cw / 2 + 2, cy + 2, (cw - 4) * k, 10);
+          if (hot > 0) { c.strokeStyle = `rgba(255,60,40,${hot})`; c.lineWidth = 3; c.strokeRect(W / 2 - cw / 2 - 2, cy - 2, cw + 4, 18); }
+          font(16, '700'); text(k <= 0.25 ? 'THE CAMPFIRE IS DYING  ·  ' + Math.ceil(k * 100) + '%' : 'CAMPFIRE ' + Math.ceil(k * 100) + '%' + (hot > 0 ? '  ·  UNDER ATTACK' : ''), W / 2, cy + 34, k <= 0.25 ? '#ff5a4f' : hot > 0 ? '#ff9d6a' : '#ffd9a0');
+          if (hot > 0 || k <= 0.25) {                      // red at the screen edge while it is being beaten or nearly out
+            const a = Math.max(hot * 0.5, k <= 0.25 ? 0.18 + 0.12 * blink : 0);
+            c.strokeStyle = `rgba(255,40,30,${a})`; c.lineWidth = 16; c.strokeRect(0, 0, W, H);
+          }
+        }
       }
       if (this.joinText) { c.textAlign = 'right'; font(17, '600'); text('Join: ' + this.joinText, W - 16, 28, 'rgba(255,255,255,0.75)'); }
       if (ui && ui.hint) { c.textAlign = 'left'; font(15, '600'); text(ui.hint, 16, 26, 'rgba(255,255,255,0.6)'); }

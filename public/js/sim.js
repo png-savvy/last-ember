@@ -55,6 +55,7 @@
     constructor() {
       this.players = [];
       this.difficulty = 'normal';
+      this.fortress = false;            // Fortress mode (GD.FORT): one front, a strip of ground, Campfires for income
       this.events = [];
       this.hash = [];
       for (let i = 0; i < HW * HH; i++) this.hash.push([]);
@@ -85,6 +86,7 @@
       this.forecast = null;
       this.stats = { kills: 0, built: 0, nights: 0 };
       this.corpses = [];                // recent deaths a Gravecaller can raise
+      this.cash = [];                   // money dropped by the dead, waiting to be picked up
       this.fireMax = FIRE_HP; this.fireHp = FIRE_HP; this.fireHitAt = -9;
       this.totalThisNight = 0;
       this.flow.fill(Infinity);
@@ -122,6 +124,29 @@
       p.hurtT = 0;
       p.dryT = 0;
       p.money = GD.START_MONEY;
+    }
+    // prices and the shop list depend on the mode and on how many Campfires stand (GD.live)
+    syncLive() {
+      let n = 0;
+      if (this.fortress) for (const s of this.structs) if (s.id === 'camp' && !s.dead) n++;
+      GD.live.fort = this.fortress; GD.live.camps = n;
+    }
+    inField(cx, cy) { const F = GD.FORT; return !this.fortress || (cx >= F.x0 && cy >= F.y0 && cy <= F.y1); }
+    // Fortress: a share of every bounty comes out of each Campfire still burning, split between the survivors
+    feedCamps(v) {
+      const F = GD.FORT; let n = 0;
+      for (const s of this.structs) {
+        if (s.id !== 'camp' || s.dead || ++n > F.max) continue;
+        s.bank = (s.bank || 0) + v * F.camp;
+        if (s.bank >= 20) this.payCamp(s);
+      }
+    }
+    payCamp(s) {
+      const v = Math.floor(s.bank || 0), act = this.active();
+      if (v < 1 || !act.length) return;
+      s.bank -= v;
+      for (const p of act) p.money += v / act.length;
+      this.emit('cash', { x: s.x, y: s.y - 10, v });
     }
     spawnPoint(i) {
       const a = (i / 8) * Math.PI * 2 + 0.4;
@@ -249,10 +274,10 @@
         'money', 'earned', 'kills', 'keyboard', 'away'];
       const players = this.players.map((p) => { const o = {}; for (const k of KEEP) o[k] = p[k]; return o; });
       return JSON.parse(JSON.stringify({
-        v: 1, phase: this.phase, night: this.night, time: this.time, difficulty: this.difficulty, dev: this.dev,
+        v: 1, phase: this.phase, night: this.night, time: this.time, difficulty: this.difficulty, fortress: this.fortress, dev: this.dev,
         stats: this.stats, nextId: this.nextId, queue: this.queue, spawnT: this.spawnT, spawnGap: this.spawnGap,
         forecast: this.forecast, totalThisNight: this.totalThisNight, activeCount: this.active().length,
-        fireHp: this.fireHp, fireMax: this.fireMax, runId: this.runId,
+        fireHp: this.fireHp, fireMax: this.fireMax, runId: this.runId, cash: this.cash,
         players, structs, zombies: this.zombies.filter((z) => !z.dead).map((z) => Object.assign({}, z, { aggro: null, sq: null, sqz: false })),
       }));
     }
@@ -263,6 +288,7 @@
       const here = this.players.filter((p) => !p.away);
       this.resetWorld();
       this.difficulty = GD.DIFFICULTY[d.difficulty] ? d.difficulty : 'normal';
+      this.fortress = !!d.fortress;
       // keep switches flipped in the lobby (admin terminal) on top of what the save had
       this.dev = Object.assign({}, this.dev, { money: !!(d.dev && d.dev.money) || !!this.dev.money,
         startNight: Math.max(1, Math.min(99, (d.dev && d.dev.startNight) | 0 || 1)) });
@@ -275,6 +301,7 @@
       this.runId = typeof d.runId === 'string' && /^[a-z0-9]{1,24}$/.test(d.runId) ? d.runId : newRunId();
       this.fireMax = Math.max(1, num(d.fireMax, fireMaxFor(this.night)));
       this.fireHp = clamp(num(d.fireHp, this.fireMax), 1, this.fireMax);
+      this.cash = (d.cash || []).filter((c) => c && isFinite(c.x) && isFinite(c.y) && c.v > 0).map((c) => ({ id: this.nextId++, x: c.x, y: c.y, v: c.v | 0, t: num(c.t, GD.DROP.life) }));
       this.queue = (d.queue || []).filter((t) => GD.ZOMBIES[t]);
       this.forecast = GD.cleanForecast(d.forecast || null);
       let maxId = num(d.nextId, 1);
@@ -385,9 +412,9 @@
     // keeps climbing to night 10, then holds (so night 10 is still a jump and later nights carry the same extra).
     // zombies: n6 1.12x, n7 1.16x, n8 1.20x, n9 1.24x, n10+ 1.25x.  health: n6 1.045x ... n9+ 1.12x.
     midRamp(n) { const k = n - 5; return k <= 0 ? { hp: 1, count: 1 } : { hp: Math.min(1.12, 1.02 + 0.025 * k), count: Math.min(1.25, 1.08 + 0.04 * k) }; }
-    hpMul(n) { return (1 + 0.12 * (n - 1) + 0.006 * (n - 1) * (n - 1)) * this.midRamp(n).hp * this.lateRamp(n).hp; }    // n6 1.8x, n9 2.6x, n10 2.9x, n15 6.0x, n17 8.1x, n20 12.2x, n25 23x
-    biteMul(n) { return 1 + 0.05 * (n - 1); }                              // damage to survivors
-    wallMul(n) { return 1.2 * (1 + 0.08 * (n - 1)); }                       // damage to structures
+    hpMul(n) { return (1 + 0.12 * (n - 1) + 0.006 * (n - 1) * (n - 1)) * this.midRamp(n).hp * this.lateRamp(n).hp / GD.HORDE; }     // fewer zombies, each tougher (see HORDE in data.js)    // n6 1.8x, n9 2.6x, n10 2.9x, n15 6.0x, n17 8.1x, n20 12.2x, n25 23x
+    biteMul(n) { return 1.2 * (1 + 0.05 * (n - 1)); }                              // damage to survivors
+    wallMul(n) { return 1.7 * (1 + 0.08 * (n - 1)); }                       // damage to structures
     isBloodMoon(n) { return n >= 8 && n % 4 === 0; }
     spawnWeights(n) {
       return {
@@ -403,6 +430,7 @@
       const pool = SIDES.slice();
       const sides = [];
       for (let i = 0; i < sideCount; i++) sides.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
+      if (this.fortress) { sides.length = 0; sides.push('E'); }
       const w = this.spawnWeights(n);
       const types = Object.keys(w).filter((t) => GD.ZOMBIES[t].from <= n);
       const avail = types.filter((t) => t !== 'walker');
@@ -425,7 +453,7 @@
       const pc = Math.max(1, this.active().length);
       const blood = this.isBloodMoon(n);
       const early = n === 1 ? 0.7 : n === 2 ? 0.8 : n === 3 ? 0.9 : 1;   // quicker opening nights
-      let budget = (14 + 8 * n + 0.9 * n * n) * d.count * (0.5 + 0.5 * pc) * (blood ? 1.35 : 1) * early * this.midRamp(n).count * this.lateRamp(n).count;
+      let budget = (14 + 8 * n + 0.9 * n * n) * d.count * (0.5 + 0.5 * pc) * (blood ? 1.35 : 1) * early * this.midRamp(n).count * this.lateRamp(n).count * GD.HORDE;
       const weights = this.spawnWeights(n);
       const types = Object.keys(weights).filter((t) => GD.ZOMBIES[t].from <= n);
       if (this.forecast && weights[this.forecast.featured]) weights[this.forecast.featured] *= 3;
@@ -474,6 +502,7 @@
     }
     startNight() {
       if (this.phase !== 'day') return;
+      this.cash = [];                   // whatever was not picked up by nightfall is gone
       this.phase = 'night';
       for (const p of this.players) p.undo = [];      // undo only works within the current day/night
       for (const p of this.players) p.ready = false;
@@ -483,6 +512,7 @@
       this.emit('nightStart', { night: this.night });
     }
     endNight() {
+      if (this.fortress) for (const s of this.structs) if (s.id === 'camp' && !s.dead) this.payCamp(s);
       const bonus = 80 + 30 * this.night;
       this.stats.nights = this.night;
       for (const p of this.players) {
@@ -519,10 +549,20 @@
     }
 
     // The horde is beating on the campfire. If it goes out, everyone loses.
-    damageFire(v, x, y) {
+    // what a kill is worth in total (paid on the spot + what may drop): fewer zombies, so each pays more
+    bountyOf(def) { return def.bounty * this.diff().cash * (1 + 0.07 * (this.night - 1)) * (def.cost > 0 ? 1 / GD.HORDE : 1); }
+    damageFire(v, x, y, big) {
       if (this.phase !== 'night' || this.fireHp <= 0) return;
+      const was = this.fireHp / this.fireMax;
       this.fireHp -= v;
-      if (this.time - this.fireHitAt > 0.25) { this.fireHitAt = this.time; this.emit('fireHit', { x: x === undefined ? FIRE.x : x, y: y === undefined ? FIRE.y : y }); }
+      this.fireAcc = (this.fireAcc || 0) + v;
+      if (big || this.time - this.fireHitAt > 0.25) {       // v = everything it took since the last report
+        this.fireHitAt = this.time;
+        this.emit('fireHit', { x: x === undefined ? FIRE.x : x, y: y === undefined ? FIRE.y : y, v: Math.round(this.fireAcc), big: big ? 1 : 0 });
+        this.fireAcc = 0;
+      }
+      const now = this.fireHp / this.fireMax;               // called out as it passes each mark, so losing it is never a surprise
+      for (const L of [0.75, 0.5, 0.25, 0.1]) if (was > L && now <= L && now > 0) this.emit('fireLow', { x: FIRE.x, y: FIRE.y, pct: L * 100 });
       if (this.fireHp <= 0) {
         this.fireHp = 0;
         this.emit('fireOut', { x: FIRE.x, y: FIRE.y });
@@ -618,7 +658,7 @@
     reload(pid) {
       const p = this.getPlayer(pid);
       if (!p || p.down || p.away || p.reloadT > 0) return false;
-      const w = GD.WEAPONS[p.cur], own = p.weapons[p.cur];
+      const own = p.weapons[p.cur], w = GD.gunAt(p.cur, own.lvl);
       if (own.mag >= w.mag) return false;
       if (!w.infinite && own.reserve <= 0) return false;
       p.reloadT = w.reload * (1 - 0.12 * (p.perks.hands || 0));
@@ -656,6 +696,7 @@
       return { cx: Math.floor((p.x + Math.cos(p.aim) * 58) / CELL), cy: Math.floor((p.y + Math.sin(p.aim) * 58) / CELL) };
     }
     canPlace(cx, cy) {
+      if (!this.inField(cx, cy)) return false;
       if (cx < 1 || cy < 1 || cx > GW - 2 || cy > GH - 2) return false;
       if (Math.abs(cx - FIRE.cx) <= 0 && Math.abs(cy - FIRE.cy) <= 0) return false;
       return !this.grid[cy * GW + cx];
@@ -709,6 +750,9 @@
       }
       const def = GD.STRUCTS[p.build];
       if (!def) return false;
+      this.syncLive();
+      if (def.fort && !this.fortress) return false;
+      if (p.build === 'camp' && GD.live.camps >= GD.FORT.max) return this.fail(p, GD.FORT.max + ' campfires is the limit');
       if (!this.canPlace(cx, cy)) return this.fail(p, "Can't build there");
       const eng = p.perks.engineer || 0;
       if (!this.pay(p, GD.structCost(p.build, eng))) return this.fail(p, 'Not enough cash');
@@ -720,6 +764,7 @@
       if (def.gun) { s.gun = def.gun; s.mag = GD.WEAPONS[def.gun].mag; s.reloadT = 0; }
       this.grid[cy * GW + cx] = s;
       this.structs.push(s);
+      if (s.id === 'camp') this.syncLive();
       this.shoveOut(s);
       this.stats.built++;
       this.pushUndo(p, { k: 'place', s, cost: GD.structCost(s.id, eng) });
@@ -946,8 +991,10 @@
         const i = st.cy * GW + st.cx;
         if (flow[i] !== 0) push(i, 0);
       }
+      const fort = this.fortress, FT = GD.FORT;
       const cellCost = (i) => {
         const s = grid[i];
+        if (fort && !s) { const cx = i % GW, cy = (i / GW) | 0; if (cx < FT.x0 || cy < FT.y0 || cy > FT.y1) return 30; }   // nothing walks round the strip
         if (!s) return 0;
         if (GD.STRUCTS[s.id].block) return 3 + s.hp / 45;
         return s.id === 'wire' ? 0.7 : s.id === 'mud' ? 1 : 0;           // wading through wire at 60% speed costs about 0.7 of a step
@@ -1017,7 +1064,7 @@
     // ------------------------------------------------------------ zombies
     spawnZombie(type, x, y) {
       const def = GD.ZOMBIES[type], d = this.diff(), n = Math.max(1, this.night);
-      let hp = def.hp * this.hpMul(n) * d.hp;
+      let hp = def.hp * this.hpMul(n) * d.hp * (def.cost > 0 ? 1 : GD.HORDE);      // bosses and other one-offs come in the same numbers as before, so they keep their old health
       if (type === 'boss') hp *= (0.6 + 0.4 * Math.max(1, this.active().length)) * Math.sqrt(n / 5);
       if (type === 'juggernaut' || type === 'broodmother' || def.wyrmHead || def.seg || type === 'colossus') hp *= 0.7 + 0.3 * Math.max(1, this.active().length);
       // Champions (from night 15): a growing share of ordinary zombies come out tougher, with one trait
@@ -1042,12 +1089,12 @@
     spawnFromQueue() {
       const type = this.queue.shift();
       const fc = this.forecast;
-      const side = (fc && Math.random() < 0.78) ? pick(fc.sides) : pick(SIDES);
+      const side = this.fortress ? 'E' : (fc && Math.random() < 0.78) ? pick(fc.sides) : pick(SIDES);
       let x, y;
       if (side === 'N') { x = rand(40, W - 40); y = -34; }
       else if (side === 'S') { x = rand(40, W - 40); y = H + 34; }
       else if (side === 'W') { x = -34; y = rand(40, H - 40); }
-      else { x = W + 34; y = rand(40, H - 40); }
+      else { x = W + 34; y = this.fortress ? rand(GD.FORT.y0 * CELL + 24, (GD.FORT.y1 + 1) * CELL - 24) : rand(40, H - 40); }
       const z = this.spawnZombie(type, x, y);
       const pk = GD.ZOMBIES[type].pack;
       if (pk) for (let i = 1; i < pk; i++) this.spawnZombie(type, x + rand(-40, 40), y + rand(-40, 40));   // a whole swarm at once
@@ -1065,6 +1112,7 @@
       if (armor && !raw) dmg = Math.max(dmg * 0.25, dmg - armor);
       if (def.hide && this.srcTurret) dmg *= def.hide;  // thick hide: turrets and mines barely bother it
       if (z.lit > 0) dmg *= 1.3;                      // caught in a Flood Lamp's light
+      if (z.brittle > 0) dmg *= 1.3;                  // frozen brittle by an upgraded Frostbite
       z.hp -= dmg;
       z.hurtAt = this.time;
       z.hitT = 0.1;
@@ -1185,7 +1233,18 @@
       z.dead = true;
       const def = GD.ZOMBIES[z.type];
       this.stats.kills++;
-      const base = z.raised ? 0 : (z.champ ? 2 : 1) * def.bounty * this.diff().cash * (1 + 0.07 * (this.night - 1));     // raised dead pay nothing
+      const whole = z.raised ? 0 : (z.champ ? 2 : 1) * this.bountyOf(def);     // raised dead pay nothing
+      const full = whole * (this.fortress ? GD.FORT.kill : 1);
+      if (this.fortress && whole > 0 && this.phase === 'night') this.feedCamps(whole);
+      const base = full * (1 - GD.DROP.share);
+      // the rest of the bounty may be left lying where it fell, for whoever dares fetch it
+      if (full > 0 && this.phase === 'night') {
+        const D = GD.DROP, big = def.bounty >= D.big;
+        if (big || Math.random() < D.chance) {
+          this.cash.push({ id: this.nextId++, x: clamp(z.x, 30, W - 30), y: clamp(z.y, 30, H - 30), v: Math.max(1, Math.round(full * D.share / (big ? 1 : D.chance))), t: D.life });
+          if (this.cash.length > 60) this.cash.shift();
+        }
+      }
       // a corpse a Gravecaller could raise (small and mid-sized zombies only, and only once)
       if (!z.raised && !def.seg && def.cost > 0 && def.cost <= 5 && this.phase === 'night') {
         this.corpses.push({ type: z.type, x: z.x, y: z.y, t: this.time });
@@ -1287,6 +1346,7 @@
       if (!z.entered && ((z.x > 0 && z.y > 0 && z.x < W && z.y < H) || z.age > 12)) z.entered = true;
       if (z.entered && !def.seg && !z.leap) {
         const m = Math.min(z.r, 30);
+        if (this.fortress) { const F = GD.FORT; z.x = Math.max(z.x, F.x0 * CELL + m); z.y = clamp(z.y, F.y0 * CELL + m, (F.y1 + 1) * CELL - m); }
         if (z.x < m || z.x > W - m || z.y < m || z.y > H - m) {
           z.x = clamp(z.x, m, W - m); z.y = clamp(z.y, m, H - m);
           if ((z.x <= m && z.kvx < 0) || (z.x >= W - m && z.kvx > 0)) z.kvx = 0;
@@ -1296,6 +1356,7 @@
       if (z.stunImm > 0) z.stunImm -= dt;
       if (z.stunAcc > 0) z.stunAcc = Math.max(0, z.stunAcc - dt * 0.35);      // the shock wears off if left alone
       if (z.chill > 0) z.chill -= dt;
+      if (z.brittle > 0) z.brittle -= dt;
       z.atkT -= dt;
       if (z.hitT > 0) z.hitT -= dt;
       if (z.lunge > 0) z.lunge -= dt * 4;
@@ -1304,7 +1365,7 @@
         z.burn -= dt;
         const was = this.srcTurret;
         this.srcTurret = !!z.burnTurret;
-        this.damageZombie(z, GD.BURN.dps * dt * (z.r > GD.BURN.bigR ? GD.BURN.bigMul : 1), z.burnBy, 0, 0, true);
+        this.damageZombie(z, GD.BURN.dps * (z.burnK || 1) * dt * (z.r > GD.BURN.bigR ? GD.BURN.bigMul : 1), z.burnBy, 0, 0, true);
         this.srcTurret = was;
         z.hitT = 0;
         if (z.dead) return;
@@ -1555,7 +1616,7 @@
       const here = this.structAt(Math.floor(z.x / CELL), Math.floor(z.y / CELL));
       if (here && here.id === 'wire' && !def.wireproof && !z.charge) {
         slow = z.r > 25 ? 0.85 : 0.6;                // razor wire: 60% speed (big ones 85%)
-        this.damageZombie(z, 16 * dt, here.owner, 0, 0, true);
+        this.damageZombie(z, 26 * dt, here.owner, 0, 0, true);
         z.hitT = 0;
         this.damageStruct(here, (z.r > 25 ? 30 : 5) * dt);
         here.hitT = 0;
@@ -1682,11 +1743,17 @@
         // going for the fire: smash it
         if (tp && tp.fire && !ag && z.stun <= 0 && d < min + 7 && this.phase === 'night') {
           if (def.blast) { this.damageFire(120 * wm, z.x, z.y); this.killZombie(z); return; }
+          // big ones rear back first (a ring closes on the fire), then land one blow worth two: same damage over time,
+          // but you can see it coming, and a stun or a shove in that moment calls it off
+          const heavy = def.r >= 28;
           if (!z.charge && z.atkT <= 0 && def.dmg > 0) {
-            z.atkT = 0.8; z.lunge = 1;
-            this.damageFire(Math.max(def.dmg, 8) * (def.wreck || 1) * wm * (z.rage > 0 ? 1.3 : 1), z.x, z.y);
+            if (heavy && !z.wound) { z.wound = 1; z.atkT = 0.7; this.emit('fireWind', { x: FIRE.x, y: FIRE.y, r: FIRE.r + 30, t: 0.7 }); }
+            else {
+              z.wound = 0; z.atkT = heavy ? 0.9 : 0.8; z.lunge = 1;
+              this.damageFire(Math.max(def.dmg, 8) * (def.wreck || 1) * wm * (z.rage > 0 ? 1.3 : 1) * (heavy ? 2 : 1), z.x, z.y, heavy);
+            }
           }
-        }
+        } else if (z.wound) z.wound = 0;
       }
       // bite (survivors only; lures are attacked as walls)
       if (np && z.stun <= 0) {
@@ -1759,6 +1826,11 @@
       else this.hurt(g, GD.ZOMBIES[z.type].dmg * this.biteMul(n), z.x, z.y);
     }
     // Frostbite: chilled zombies move at half speed (big, stun-resistant ones at 70%)
+    // a grenade going off (and, for an upgraded Thumper, the bomblets it throws out)
+    boom(b, x, y) {
+      this.explode(x, y, b.blast, b.dmg, b.owner, 0, 0);
+      for (let i = 0; i < (b.cluster || 0); i++) { const a = rand(0, 6.283), d = b.blast * rand(0.6, 1.1); this.explode(x + Math.cos(a) * d, y + Math.sin(a) * d, b.blast * 0.6, b.dmg * 0.35, b.owner, 0, 0); }
+    }
     chillZombie(z, dur) { if (!GD.ZOMBIES[z.type].noChill) z.chill = Math.max(z.chill || 0, dur); }
     stunZombie(z, dur) {
       const S = GD.ZOMBIES[z.type].stun;
@@ -1772,7 +1844,7 @@
         this.emit('shrug', { x: z.x, y: z.y, r: z.r });
       }
     }
-    chainLightning(x, y, first, count, dmg, by, stun) {
+    chainLightning(x, y, first, count, dmg, by, stun, keep) {
       const pts = [{ x, y }];
       const hit = new Set();
       let cur = first, d = dmg;
@@ -1782,7 +1854,7 @@
         this.stunZombie(cur, stun);
         const from = cur;
         this.damageZombie(cur, d, by, 0, 0);
-        d *= 0.86;
+        if (!keep) d *= 0.86;
         let next = null, nd = 160;
         this.forNear(from.x, from.y, 160, (o) => {
           if (hit.has(o)) return;
@@ -1795,13 +1867,14 @@
     }
     // Fire one shot of weapon `wid` from (x, y). Used by survivors and by gun turrets.
     shoot(x, y, ang, wid, lvl, owner, dmgMul, assist, rangeCap, mounted) {
-      const w = GD.WEAPONS[wid];
+      const w = GD.gunAt(wid, mounted ? 0 : lvl);           // a survivor's gun gains abilities at upgrade milestones (GD.GUN_PERKS)
+      const sh = !mounted && owner ? this.getPlayer(owner) : null, nth = sh ? (sh.shotN = (sh.shotN || 0) + 1) : 0;
       const mx = x + Math.cos(ang) * 24, my = y + Math.sin(ang) * 24;
-      const dmg = w.dmg * (1 + 0.3 * lvl) * dmgMul;
+      const dmg = w.dmg * GD.weaponMul(lvl) * dmgMul;
       const range = rangeCap ? Math.min(w.range, rangeCap) : w.range;
       if (w.kind === 'arc') {
         const t = this.findAimTarget(x, y, ang, range, 0.55);
-        if (t) this.chainLightning(mx, my, t, w.chain, dmg, owner, 0.3);
+        if (t) this.chainLightning(mx, my, t, w.chain, dmg, owner, w.stunT || 0.3, w.keepChain);
         else this.emit('arc', { pts: [{ x: mx, y: my }, { x: mx + Math.cos(ang) * 150 + rand(-20, 20), y: my + Math.sin(ang) * 150 + rand(-20, 20) }] });
       } else {
         if (assist && w.kind !== 'flame') {
@@ -1816,13 +1889,15 @@
             life: (w.travel || range) / sp, max: (w.travel || range) / sp, dmg, owner, pierce: w.pierce, knock: w.knock,      // travel: a blade flies on past its aiming range
             blast: w.blast || 0, burn: w.burn || 0, hit: null, r: w.kind === 'flame' ? 5 : w.saw ? 9 : 2, wid, turret: !!mounted,
             chill: w.chill || 0, bounce: w.bounce || 0, saw: !!w.saw, rail: !!w.rail,
+            crit: w.crit || 0, raw: !!w.raw, keep: !!w.keep, momentum: w.momentum || 0, stunHit: w.stunHit || 0, burnK: w.burnK || 0, brittle: w.brittle || 0, freeze: w.freeze || 0,
+            cluster: w.cluster || 0, mini: w.mini && (!w.blastEvery || nth % w.blastEvery === 0) ? w.mini : 0,
           });
         }
       }
       this.emit('shot', { x: mx, y: my, ang, wid, pid: owner, px: x, py: y, turret: !!mounted });
     }
     fireWeapon(p) {
-      const w = GD.WEAPONS[p.cur], own = p.weapons[p.cur];
+      const own = p.weapons[p.cur], w = GD.gunAt(p.cur, own.lvl);
       own.mag--;
       p.cd = w.cd;
       p.flash = 0.06;
@@ -1851,7 +1926,7 @@
         return;
       }
       const inp = p.input;
-      const w = GD.WEAPONS[p.cur], own = p.weapons[p.cur];
+      const own = p.weapons[p.cur], w = GD.gunAt(p.cur, own.lvl);
       const firing = inp.fire && !p.build;
       let speed = 190 * (1 + 0.07 * (p.perks.agility || 0));
       if (this.tar.length && this.inTar(p.x, p.y)) speed *= 0.5;      // stuck in Tarborn tar
@@ -1883,6 +1958,7 @@
         }
       }
       p.x = clamp(p.x, PR, W - PR); p.y = clamp(p.y, PR, H - PR);
+      if (this.fortress) { const F = GD.FORT; p.x = Math.max(p.x, F.x0 * CELL + PR); p.y = clamp(p.y, F.y0 * CELL + PR, (F.y1 + 1) * CELL - PR); }
 
       // healing
       const regen = p.perks.regen || 0;
@@ -1954,7 +2030,7 @@
           if (!b.hit) b.hit = [];
           if (b.hit.indexOf(z.id) >= 0) return;
           b.hit.push(z.id);
-          z.burn = Math.max(z.burn, b.burn); z.burnBy = b.owner; z.burnTurret = !!b.turret;
+          z.burn = Math.max(z.burn, b.burn); z.burnBy = b.owner; z.burnTurret = !!b.turret; z.burnK = b.burnK || 1;
           this.damageZombie(z, b.dmg, b.owner, 0, 0);
         });
         return b.life > 0;
@@ -1974,7 +2050,7 @@
         }
         for (const z of hits) {
           if (b.kind === 'grenade') {
-            this.explode(z.x, z.y, b.blast, b.dmg, b.owner, 0, 0);
+            this.boom(b, z.x, z.y);
             return false;
           }
           const sp = Math.hypot(b.vx, b.vy) || 1;
@@ -1983,13 +2059,19 @@
           let dmg = b.dmg;
           if (!b.turret && b.owner) {
             const sh = this.getPlayer(b.owner), lv = sh && sh.perks && sh.perks.deadeye;
-            if (lv && Math.random() < 0.06 * lv) { dmg *= 3; this.emit('crit', { x: z.x, y: z.y - z.r }); }
+            if ((lv || b.crit) && Math.random() < 0.06 * (lv || 0) + (b.crit || 0)) { dmg *= 3; this.emit('crit', { x: z.x, y: z.y - z.r }); }
           }
-          this.damageZombie(z, dmg, b.owner, b.vx / sp * b.knock, b.vy / sp * b.knock);
+          this.damageZombie(z, dmg, b.owner, b.vx / sp * b.knock, b.vy / sp * b.knock, b.raw);
           if (b.chill && !z.dead) this.chillZombie(z, b.chill);
+          // upgrade milestones (see GD.GUN_PERKS)
+          if (b.brittle && !z.dead) z.brittle = b.brittle;
+          if (b.stunHit && !z.dead) this.stunZombie(z, b.stunHit);
+          if (b.freeze && !z.dead && Math.random() < b.freeze) { this.stunZombie(z, 1); this.emit('shrug', { x: z.x, y: z.y, r: z.r }); }
+          if (b.mini) { const r0 = b.mini; b.mini = 0; this.explode(z.x, z.y, r0, dmg * 0.5, b.owner, 0, 0); }
           if (b.pierce-- <= 0) { alive = false; break; }
           (b.hit || (b.hit = [])).push(z.id);
-          if (!b.rail) b.dmg *= b.saw ? 0.96 : 0.85;              // a Railspike loses nothing; saws barely blunt
+          if (b.momentum) b.dmg *= 1 + b.momentum;
+          else if (!b.rail && !b.keep) b.dmg *= b.saw ? 0.96 : 0.85;              // a Railspike loses nothing; saws barely blunt
         }
       }
       if (!alive) return false;
@@ -2001,7 +2083,7 @@
         this.emit('ricochet', { x: b.x, y: b.y });
       }
       if (b.life <= 0) {
-        if (b.kind === 'grenade') this.explode(b.x, b.y, b.blast, b.dmg, b.owner, 0, 0);
+        if (b.kind === 'grenade') this.boom(b, b.x, b.y);
         return false;
       }
       return b.x > -300 && b.y > -300 && b.x < W + 300 && b.y < H + 300;       // far enough past the edge to reach anything there
@@ -2020,7 +2102,7 @@
         });
         if (trip) {
           this.removeStruct(s, true);
-          this.explode(s.x, s.y, 120, 280, s.owner, 0, 0);
+          this.explode(s.x, s.y, 120, 450, s.owner, 0, 0);
         }
         return;
       }
@@ -2429,6 +2511,7 @@
 
     // ------------------------------------------------------------ main tick
     update(dt) {
+      this.syncLive();
       if (this.phase === 'over') return;
       const act = this.active();
       if ((this.phase === 'day' || this.phase === 'night') && !act.length) return;   // everyone disconnected: freeze
@@ -2436,6 +2519,18 @@
       if (this.dev.money) for (const p of this.players) if (p.money < 99999) p.money = 99999;
 
       for (const p of this.players) this.updatePlayer(p, dt);
+      if (this.cash.length) {             // dropped cash: walk over it to take it. It only rots while the night is on.
+        const R2 = GD.DROP.reach * GD.DROP.reach;
+        let keep = 0;
+        for (const c of this.cash) {
+          if (this.phase === 'night') c.t -= dt;
+          let got = null;
+          for (const p of this.players) if (!p.away && !p.down && (p.x - c.x) ** 2 + (p.y - c.y) ** 2 < R2) { got = p; break; }
+          if (got) { got.money += c.v; got.earned += c.v; this.emit('cash', { pid: got.id, x: c.x, y: c.y, v: c.v }); continue; }
+          if (c.t > 0) this.cash[keep++] = c;
+        }
+        this.cash.length = keep;
+      }
 
       // no timer: the night only begins once every connected survivor has pressed READY
       if (this.phase === 'day' && act.every((p) => p.ready)) this.startNight();
@@ -2501,7 +2596,7 @@
 
     // Compact per-player state for the phone UI.
     padState(p) {
-      const w = GD.WEAPONS[p.cur], own = p.weapons[p.cur];
+      const own = p.weapons[p.cur], w = GD.gunAt(p.cur, own.lvl);
       const weapons = {};
       for (const id of p.order) weapons[id] = { lvl: p.weapons[id].lvl, reserve: GD.WEAPONS[id].infinite ? -1 : p.weapons[id].reserve };
       return {

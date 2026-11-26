@@ -7,9 +7,12 @@ window into it. README.md is the player-facing reference (controls, enemies, gea
 
 - `npm start` runs `run.js`, a launcher that restarts `server.js` by itself when server.js changes: the server saves
   the exact running game, exits with code 75, and the new one resumes it. Port 4500 (next free one if taken).
-- `npm test` = `test/bot.js` (headless bots + every enemy/build behaviour), `test/server-smoke.js`, `test/autosave.js`.
+- `npm test` = `test/bot.js` (headless bots + every enemy/build behaviour), `test/server-smoke.js`, `test/autosave.js`,
+  `test/guns.js` (every gun at every upgrade milestone, ~1 min).
   `server-smoke` has one timing-sensitive assert ("paused from the phone") that can fail when run right after
   bot.js under load; it passes alone.
+- `npm run check` runs the same suite quietly: one line per file, output only for a failure. Use this, not `npm test`,
+  when working in a Claude session.
 - `SEEDS=12 npm run turrets` measures turret damage per dollar (noisy: the reference Gun Turret swings ~25%).
 - The owner is usually playing while changes are made. **Live updates** apply edits under `public/` to the running
   game (rules are hot-swapped via serialize/load; pages reload, but wait for dawn if a night is running). A half-tuned
@@ -52,8 +55,21 @@ window into it. README.md is the player-facing reference (controls, enemies, gea
   No relic/event/meta-progression layers without asking first.
 - Economy: Scavenger was removed and Engineer no longer discounts turrets because together they doubled late-game
   money. Supply drops unlock gear every 5 nights (start kit is deliberately small). No "pick a reward" screens.
+- v3 balance (owner's brief): fewer, tougher zombies so players can dodge between them (`GD.HORDE` = 0.6 scales count;
+  health and bounty are divided by it; bosses untouched), hand guns a little stronger than turrets early, turrets
+  expensive enough that each is a big deal, gun upgrades compounding (`GD.UPG`: +20% damage and +20% price a level) so
+  a heavily upgraded hand gun stays as good value as turrets late on (he wants hand guns very relevant late), a tight economy, and
+  every gun viable and distinct late (per-gun upgrade prices `GD.UPG.first`; new abilities at Mk 6/11/16 in
+  `GD.GUN_PERKS`, applied by `GD.gunAt(id, lvl)` - always read a held gun's stats through it; turret-mounted guns stay
+  Mk 1; `node test/guns.js` measures every gun at every milestone), and
+  cash drops you must walk to (`GD.DROP`, `sim.cash`, sent as `C` in snapshots). Keep total income and total horde
+  health per night the same when retuning; check with `npm run balance` and `npm run turrets`.
 - Gear that scales: Leviathan, Hellmouth, Sunlance and Phoenix Pyre damage follows `hpMul(night)`; big zombies resist
   stuns/knockback/chill (see `stun` in data.js). Leviathan and Hellmouth are bolted to a fixed arc (two-click aiming).
+- Losing must never come out of nowhere (owner's complaint about the Abomination killing the fire). Campfire damage is
+  announced: `fireHit` carries the amount (`v`, `big`), `fireLow` fires at 75/50/25/10%, big zombies (`r >= 28`) wind
+  up for 0.7 s (`fireWind`, closing ring) and then land a double blow at the same damage over time; a stun cancels it.
+  The HUD shows the fire's health at the top once it is hurt. Keep any new threat to the fire telegraphed the same way.
 - Art goal: gritty, not cartoony. Blood comes from the dark `BLOOD`/`BILE` palettes via `goreCol`, irregular `blot`/
   `drop` shapes, directional exit spray, creeping pools, drying. Zombies use pre-rendered rot/volume sprites.
   Gore setting: Full / Reduced / Off (`R.gore`). Verify visual work with screenshots.
@@ -80,7 +96,28 @@ window into it. README.md is the player-facing reference (controls, enemies, gea
   The same goes for what flies off (`lk.fleck`, which also replaces classic gib chunks), the dead left on the ground
   (`lk.body`), and effect rings / lightning (`fxInk`, `fxDash`, `fxOver`). He asked for this to go further than
   realism: in the child's drawing, kills are comic POW bursts and flying doodles, not blood.
-- Work token-frugally: no broad rereads, no speculative systems.
+- Balance rules in one place (numbers in `data.js`): zombie count x `HORDE` (0.6), health and bounty / `HORDE`; a kill
+  pays 77% at once, the rest arrives as cash drops (`DROP`); gun upgrade level L costs `UPG.first[gun] * 1.2^L` (rounded
+  to $10) and multiplies damage by `1.2^L`, max level 40 (Mk 41); `MILESTONES` [5, 10, 15] = Mk 6/11/16 add the gun's
+  three `GUN_PERKS`; a gun on a turret costs `GT_COST[gun]` and fires at `GUN_TURRET` dmg/rate x `mul[gun]`.
+
+## Fortress mode
+
+`sim.fortress` (lobby action `mode`, terminal `fortress on`, sent as `meta.fort`, saved). Rules in `GD.FORT`: east-only
+spawns on a strip (`inField`; zombies and survivors are clamped to it, the flow field prices cells outside it at 30),
+kills pay `kill` of the bounty and each `camp` struct (Campfire, `fort: true`, max 6, price x1.5 each) pays `camp` of
+every bounty to the team (`feedCamps`/`payCamp`, paid per kill so stalling a night earns nothing). `GD.live`
+(`fort`, `camps`) is what `GD.unlocked` and `GD.structCost` read: the sim sets it in `syncLive()`, screens set it in
+`Mirror`. Campfires use the classic sprite (stone ring, logs) plus live flames drawn in render.js after `drawHot`, in every look (no bespoke art yet). `test/fortress.js` covers it.
+
+## Working frugally (owner is on a small plan)
+
+- No broad rereads, no speculative systems. Durable knowledge goes in this file or README.md, not in the conversation.
+- Tests: `npm run check`; never paste full test logs. Measurement scripts: pipe through `tail`.
+- Screenshots only when a visual change needs checking, and then one tiled, downscaled image rather than several
+  full-size ones. Do not re-read old PNGs in `docs/`.
+- Exploring unfamiliar code: grep for the symbol and read that range; for anything wider, use an Explore subagent and
+  keep only its summary.
 
 ## Headless screenshots (the Chrome extension is usually not connected)
 

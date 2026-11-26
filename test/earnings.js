@@ -16,7 +16,7 @@ for (const pc of [1, 2, 4]) {
       sim.night = n; sim.makeForecast(); sim.phase = 'night'; sim.buildQueue();
       count += sim.queue.length / runs;
       dur += sim.spawnGap * sim.queue.length / runs;
-      for (const t of sim.queue) cash += GD.ZOMBIES[t].bounty * (1 + 0.07 * (n - 1)) / pc / runs;
+      for (const t of sim.queue) cash += sim.bountyOf(GD.ZOMBIES[t]) / pc / runs;      // paid on the kill + dropped on the ground
     }
     total += cash;
     rows.push(`n${n}: ${count.toFixed(0)} zombies, spawns over ~${dur.toFixed(0)}s, $${cash.toFixed(0)}/player`);

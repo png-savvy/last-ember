@@ -92,20 +92,22 @@
       for (const id of GD.WEAPON_ORDER) {
         const w = GD.WEAPONS[id], own = st.weapons[id];
         if (!own && !open(st, id)) continue;
-        const dps = Math.round(w.dmg * w.pellets / w.cd * (own ? 1 + 0.3 * own.lvl : 1));
+        const g = own ? GD.gunAt(id, own.lvl) : w, dps = Math.round(g.dmg * g.pellets / g.cd * (own ? GD.weaponMul(own.lvl) : 1));
         const cap = w.pack * GD.MAX_PACKS;
         h += `<div class="card ${own ? 'owned' : ''} ${st.cur === id ? 'cur' : ''}">`;
-        h += `<div class="ctop"><b>${w.name}</b>${own ? pips(own.lvl + 1, GD.MAX_WEAPON_LEVEL + 1) : ''}` +
+        h += `<div class="ctop"><b>${w.name}</b>${own ? `<span class="tag">Mk ${own.lvl + 1}</span>` : ''}` +
           (st.cur === id ? '<span class="badge">IN HAND</span>' : '') + '</div>';
         h += '<div class="stats">' + `<span>${dps} dps</span><span>mag ${w.mag}</span>` +
           (w.infinite ? '<span>unlimited ammo</span>' : own ? `<span>ammo ${own.reserve} / ${cap}</span>` : '') +
           '</div>';
-        h += `<div class="cdesc">${w.desc}</div><div class="crow">`;
+        h += `<div class="cdesc">${w.desc}</div>`;
+        if (GD.GUN_PERKS[id]) h += '<ul class="miles">' + GD.GUN_PERKS[id].map((pk, k) => `<li class="${own && own.lvl >= GD.MILESTONES[k] ? 'got' : own && own.lvl + 1 === GD.MILESTONES[k] ? 'next' : ''}"><b>Mk ${GD.MILESTONES[k] + 1}</b> ${pk[0]}</li>`).join('') + '</ul>';
+        h += '<div class="crow">';
         if (!own) h += btn('buy', id, 'Buy', w.cost, st.money, 'primary');
         else {
           h += st.cur === id ? done('Equipped') : btn('equip', id, 'Equip', -1, st.money);
           if (!w.infinite) h += own.reserve >= cap ? done('Ammo full') : btn('ammo', id, `+${w.pack} ammo`, w.packCost, st.money);
-          h += own.lvl >= GD.MAX_WEAPON_LEVEL ? done('Max damage') : btn('upg', id, '+30% damage', GD.weaponLevelCost(id, own.lvl), st.money);
+          h += own.lvl >= GD.MAX_WEAPON_LEVEL ? done('Max damage') : btn('upg', id, `Mk ${own.lvl + 2}: ${(() => { const n = GD.gunAt(id, own.lvl + 1); return Math.round(n.dmg * n.pellets / n.cd * GD.weaponMul(own.lvl + 1)); })()} dps`, GD.weaponLevelCost(id, own.lvl), st.money);
         }
         h += '</div></div>';
       }

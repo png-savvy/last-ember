@@ -33,7 +33,7 @@
     const P = [];
     for (const p of sim.players) {
       if (p.away) continue;
-      const w = GD.WEAPONS[p.cur];
+      const w = GD.gunAt ? GD.gunAt(p.cur, p.weapons[p.cur].lvl) : GD.WEAPONS[p.cur];
       const tot = w.reload * (1 - 0.12 * (p.perks.hands || 0));
       P.push([p.id, p.name, p.color, Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, r2(p.aim), Math.ceil(p.hp), p.maxhp,
         (p.down ? 1 : 0) | (p.moving ? 2 : 0) | (p.ready ? 4 : 0) | (p.flash > 0 ? 8 : 0) | (p.hurtT > 0.2 ? 16 : 0),
@@ -73,7 +73,8 @@
         E.push(e);
       }
     }
-    return { t: 'w', k: seq, ph: sim.phase, n: sim.night, q: sim.queue.length, tot: sim.totalThisNight, fc: sim.forecast,
+    const C = (sim.cash || []).map((c) => [c.id, Math.round(c.x), Math.round(c.y), c.v, c.t < 6 ? 1 : 0]);
+    return { t: 'w', C, k: seq, ph: sim.phase, n: sim.night, q: sim.queue.length, tot: sim.totalThisNight, fc: sim.forecast,
       fh: [Math.ceil(sim.fireHp || 0), sim.fireMax || 0], P, Z, B, T, E };
   }
 
@@ -83,6 +84,7 @@
       this.selfId = selfId;
       this.players = []; this.zombies = []; this.bullets = []; this.structs = [];
       this.tar = [];                    // Tarborn tar, kept from 'tar' events and aged here
+      this.cash = [];                   // dropped money lying on the ground
       this.smoke = [];                  // Smokebelcher clouds, the same way
       this.grid = new Array(GW * GH).fill(null);
       this.pmap = new Map(); this.zmap = new Map(); this.smap = new Map();
@@ -128,8 +130,10 @@
       this.delay += (want - this.delay) * (want > this.delay ? 0.3 : 0.02);
       this.phase = m.ph; this.night = m.n; this.queue.length = m.q; this.totalThisNight = m.tot;
       if (m.fh) { this.fireHp = m.fh[0]; this.fireMax = m.fh[1]; }
+      this.cash = (m.C || []).map((a) => ({ id: a[0], x: a[1], y: a[2], v: a[3], old: !!a[4] }));
       if (m.fc !== undefined) this.forecast = GD.cleanForecast(m.fc);
       if (m.meta) this.meta = m.meta;
+      if (this.meta) { GD.live.fort = !!this.meta.fort; let n = 0; if (GD.live.fort) for (const s of this.structs) if (s.id === 'camp' && !s.dead) n++; GD.live.camps = n; }
       if (m.S) {
         this.structs = []; this.grid.fill(null);
         const old = this.smap; this.smap = new Map();

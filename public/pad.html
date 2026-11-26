@@ -289,6 +289,7 @@
       <button class="big" id="startBtn">NEW GAME</button>
       <div id="diffRO"></div>
       <div class="seg" id="diffSeg"><button data-d="easy">Easy</button><button data-d="normal">Normal</button><button data-d="hard">Hard</button></div>
+      <div class="seg" id="modeSeg"><button data-m="open">Open field</button><button data-m="fortress">Fortress</button></div>
       <div class="seg" id="devTogSeg"><button id="devToggle">Dev mode</button><button id="termToggle">&gt;_ Terminal</button></div>
       <div id="pterm"><div id="ptermOut"></div><div class="ptin"><b>&gt;</b><input id="ptermIn" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="type help"><button id="ptermGo">↵</button></div></div>
       <div class="seg devseg" id="devSeg">
@@ -507,6 +508,7 @@
       else if (e.type === 'dawn' && !e.first) toast('DAWN  +$' + GD.fmt(e.bonus) + '  ·  everything repaired', 'info', 2600);
       else if (e.type === 'supply') { toast('SUPPLY DROP! New gear in the shop: ' + (e.names || []).slice(0, 4).join(', ') + ((e.names || []).length > 4 ? '...' : ''), 'info', 4500); buzz([40, 30, 40]); }
       else if (e.type === 'boss') toast('ABOMINATION from the ' + e.side + '!', 'bad', 2600);
+      else if (e.type === 'fireLow') { toast('CAMPFIRE AT ' + e.pct + '%!', 'bad', 2600); buzz([120, 60, 120, 60, 120]); }
       else if (e.type === 'fireHit' && performance.now() - fireWarnAt > 8000) { fireWarnAt = performance.now(); toast('THE CAMPFIRE IS UNDER ATTACK!', 'bad', 2200); buzz([80, 60, 80]); }
       else if (e.type === 'wyrm') { toast((e.ztype === 'gorewyrm' ? 'GOREWYRM' : 'BONEWYRM') + ' from the ' + e.side + '! Shoot it apart!', 'bad', 3200); buzz([60, 40, 60, 40, 120]); }
     }
@@ -843,6 +845,7 @@
   $('lReady').addEventListener('click', () => { if (sound) AudioFX.init(); buzz(15); act('ready'); });
   let devOpen = false, lobbySeen = null;
   document.querySelectorAll('#diffSeg [data-d]').forEach((b) => b.addEventListener('click', () => act('diff', b.dataset.d)));
+  document.querySelectorAll('#modeSeg [data-m]').forEach((b) => b.addEventListener('click', () => act('mode', b.dataset.m)));
   $('devToggle').addEventListener('click', () => { devOpen = !devOpen; refresh(); });
   // admin terminal (host only, main menu)
   function ptermPrint(lines, cls) {
@@ -998,7 +1001,8 @@
       setS($('lReady'), 'display', iLead ? 'none' : '');
       $('lReady').classList.toggle('on', !!(me && me.ready));
       setT($('lReady'), me && me.ready ? "READY ✓  (tap to undo)" : 'TAP WHEN READY');
-      setS($('diffSeg'), 'display', host ? '' : 'none');
+      setS($('diffSeg'), 'display', host ? '' : 'none'); setS($('modeSeg'), 'display', host ? '' : 'none');
+      document.querySelectorAll('#modeSeg [data-m]').forEach((b) => b.classList.toggle('on', (b.dataset.m === 'fortress') === !!GD.live.fort));
       setS($('devTogSeg'), 'display', host ? '' : 'none');
       if (!host && $('pterm').classList.contains('show')) { $('pterm').classList.remove('show'); $('termToggle').classList.remove('on'); }
       setS($('startBtn'), 'display', host ? '' : 'none');
