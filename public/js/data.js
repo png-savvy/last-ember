@@ -352,7 +352,7 @@
   // Fortress mode: the horde only ever comes from the east, onto a strip of ground (grid columns x0.., rows y0..y1).
   // Kills pay `kill` of the usual bounty; each built Campfire adds `camp` of it back (up to `max`), and the next
   // Campfire costs `step` times the last. live = what the running game is (set by the sim, and by Mirror on screens).
-  const FORT = { x0: 21, y0: 9, y1: 17, kill: 0.55, camp: 0.13, max: 6, step: 1.5 };
+  const FORT = { near: 110, x0: 21, y0: 9, y1: 17, kill: 0.55, camp: 0.13, max: 6, step: 1.5 };
   const live = { fort: false, camps: 0 };
   function structCost(id, engineerLvl) {
     if (id === 'camp') return Math.round(STRUCTS.camp.cost * Math.pow(FORT.step, Math.min(live.camps, FORT.max)) / 10) * 10;

@@ -9,6 +9,8 @@ Pick **Fortress** next to the difficulty in the lobby (big screen or the host's 
 
 - The horde always comes from the **east**, onto a strip of ground 27 cells long and 9 deep with your fire at the west
   end. Nothing is built, and nobody walks, outside the strip.
+- Zombies always march on the fires (the nearest of your main fire, a Campfire or a Noise Lure). A survivor only
+  draws one off by standing really close to it (about three cells).
 - Kills pay **55%** of the usual bounty. The rest comes from **Campfires** (Build menu, Fortress only): every kill
   pays the whole team 13% of its bounty through each Campfire still burning, automatically, no collecting.
   3 Campfires = 94% of open-field income, 4 = 107%, 6 (the limit) = 133%.

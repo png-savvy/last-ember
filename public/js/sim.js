@@ -977,7 +977,7 @@
       };
       const done = new Uint8Array(GW * GH);
       for (const p of this.players) {
-        if (p.away || p.down) continue;
+        if (p.away || p.down || this.fortress) continue;   // Fortress: the horde marches on the fires, not on you
         const cx = clamp(Math.floor(p.x / CELL), 0, GW - 1), cy = clamp(Math.floor(p.y / CELL), 0, GH - 1);
         const i = cy * GW + cx;
         if (flow[i] !== 0) push(i, 0);
@@ -987,7 +987,7 @@
         if (flow[i] !== 0) push(i, 0);
       }
       for (const st of this.structs) {            // Noise Lures pull the horde toward them
-        if (st.id !== 'lure' || st.dead) continue;
+        if ((st.id !== 'lure' && !(this.fortress && st.id === 'camp')) || st.dead) continue;
         const i = st.cy * GW + st.cx;
         if (flow[i] !== 0) push(i, 0);
       }
@@ -1453,6 +1453,7 @@
       let tp = null, td = Infinity;
       for (let i = 0; i < targets.length; i++) {
         const p = targets[i], d = Math.hypot(p.x - z.x, p.y - z.y);
+        if (this.fortress && d > GD.FORT.near && !p.fire && !p.lure) continue;   // a survivor only draws it off when really close
         if (d < td) { td = d; tp = p; }
       }
       let np = null, nd = Infinity;               // nearest actual survivor (for abilities)
@@ -2564,7 +2565,7 @@
         for (const l of lamps) { if (Math.hypot(z.x - l.x, z.y - l.y) < GD.STRUCTS.lamp.light) { z.lit = 1; break; } }
       }
       const targets = alive.slice();
-      for (const st of this.structs) if (st.id === 'lure' && !st.dead) targets.push({ x: st.x, y: st.y, lure: true });
+      for (const st of this.structs) if ((st.id === 'lure' || (this.fortress && st.id === 'camp')) && !st.dead) targets.push({ x: st.x, y: st.y, lure: true });
       if (this.phase === 'night' && this.fireHp > 0) targets.push({ x: FIRE.x, y: FIRE.y, fire: true });
       for (let i = 0; i < zs.length; i++) if (!zs[i].dead) this.updateZombie(zs[i], dt, targets);
       this.updateWyrms(dt);

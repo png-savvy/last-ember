@@ -105,7 +105,8 @@ window into it. README.md is the player-facing reference (controls, enemies, gea
 
 `sim.fortress` (lobby action `mode`, terminal `fortress on`, sent as `meta.fort`, saved). Rules in `GD.FORT`: east-only
 spawns on a strip (`inField`; zombies and survivors are clamped to it, the flow field prices cells outside it at 30),
-kills pay `kill` of the bounty and each `camp` struct (Campfire, `fort: true`, max 6, price x1.5 each) pays `camp` of
+zombies target only fires/Campfires/lures unless a survivor is within `near` px (owner's request; survivors are
+not flow-field sources in this mode), kills pay `kill` of the bounty and each `camp` struct (Campfire, `fort: true`, max 6, price x1.5 each) pays `camp` of
 every bounty to the team (`feedCamps`/`payCamp`, paid per kill so stalling a night earns nothing). `GD.live`
 (`fort`, `camps`) is what `GD.unlocked` and `GD.structCost` read: the sim sets it in `syncLive()`, screens set it in
 `Mirror`. Campfires use the classic sprite (stone ring, logs) plus live flames drawn in render.js after `drawHot`, in every look (no bespoke art yet). `test/fortress.js` covers it.
