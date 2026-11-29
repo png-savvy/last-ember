@@ -29,6 +29,7 @@ Settings (environment variables, see `docker-compose.yml`):
 | `TRUST_PROXY` | off | Set to `1` only behind a reverse proxy or tunnel (uses its `X-Forwarded-For` / `-Proto`). |
 | `CREATE_KEY` | none | If set, starting a session needs this password. Joining only needs the code. |
 | `CODE_LEN` | 5 | Letters in a session code (4 to 10). |
+| `CREATE_PER_10MIN` | 15 | Sessions one address may start in ten minutes. |
 | `MAX_ROOMS` | 6 | Sessions running at once (about 60 MB each). |
 | `MAX_PLAYERS` | 8 | Survivors per session. |
 | `ROOM_IDLE_MIN` / `ROOM_KEEP_DAYS` | 20 / 30 | When an empty session stops, and how long its code and saves are kept. |

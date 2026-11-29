@@ -5,7 +5,7 @@
 // so one session can never see, slow down or crash another. The session is remembered in a cookie, which lets every
 // page and script of the game stay exactly as it is.
 //   PORT (4500)  DATA_DIR (./data)  PUBLIC_URL (https://ember.example.com; else taken from the request)
-//   BASE_PATH (/last-ember: serve under that folder of a shared site)  CODE_LEN (5, 4 to 10)  MAX_ROOMS (6)  MAX_PLAYERS (8 per session)  ROOM_IDLE_MIN (20: an empty session is saved and stopped)
+//   BASE_PATH (/last-ember: serve under that folder of a shared site)  CODE_LEN (5, 4 to 10)  CREATE_PER_10MIN (15)  MAX_ROOMS (6)  MAX_PLAYERS (8 per session)  ROOM_IDLE_MIN (20: an empty session is saved and stopped)
 //   ROOM_KEEP_DAYS (30: a stopped session's code and saves are kept this long)  CREATE_KEY (if set, needed to START a
 //   session; joining only ever needs the code)  TRUST_PROXY=1 (behind a reverse proxy / tunnel: read X-Forwarded-*)
 'use strict';
@@ -18,6 +18,7 @@ const KEEP_MS = int(process.env.ROOM_KEEP_DAYS, 30) * 86400000, TRUST_PROXY = pr
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, ''), CREATE_KEY = process.env.CREATE_KEY || '';
 const CODE_LEN = Math.min(10, Math.max(4, int(process.env.CODE_LEN, 5)));           // owner's choice: short codes, easy to read out
 const MAX_SOCKS = 24, MAX_SOCKS_IP = 16, ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CODE_RE = new RegExp('^[A-HJ-NP-Z2-9]{' + CODE_LEN + '}$');
+const CREATE_MAX = int(process.env.CREATE_PER_10MIN, 15);         // sessions one address may start in ten minutes (MAX_ROOMS still caps how many run)
 const PAGES = new Set(['', 'screen', 'pad', 'play']);
 // BASE_PATH=/last-ember serves the whole thing under that folder of a shared site (games.example.com/last-ember/):
 // the prefix is taken off on the way in and put back on every link, redirect, cookie and page on the way out.
@@ -120,6 +121,12 @@ async function handle(req, res) {
   let url; try { url = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); res.end(); return; }
   let p = url.pathname; const ip = ipOf(req);
   if (p === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok ' + rooms.size); return; }
+  // Published on https but reached over plain http: send the visitor to https. (On http the browser refuses the
+  // session cookie, which is marked Secure, so "start a session" would just come back to this page.)
+  if (TRUST_PROXY && /^https:/.test(PUBLIC_URL) && (req.method === 'GET' || req.method === 'HEAD')) {
+    const cf = /"scheme":"(https?)"/.exec(String(req.headers['cf-visitor'] || '')), scheme = cf ? cf[1] : String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    if (scheme === 'http' && (cf || !req.headers['cf-connecting-ip'])) { res.writeHead(308, Object.assign({ Location: PUBLIC_URL + req.url }, HEAD)); res.end(); return; }
+  }
   if (BASE) { if (p === BASE) return redirect(res, '/'); if (!p.startsWith(BASE + '/')) { res.writeHead(404, HEAD); res.end('Not found'); return; } p = p.slice(BASE.length); }
   const inner = req.url.slice(BASE.length);
   if (!TRUST_PROXY && !warnedProxy && (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'])) { warnedProxy = true; console.warn('WARNING: requests are arriving through a proxy but TRUST_PROXY is not 1: every visitor looks like one address, so limits will hit everyone at once.'); }
@@ -138,7 +145,7 @@ async function handle(req, res) {
     if (req.method !== 'POST' || !sameSite(req)) { res.writeHead(405, HEAD); res.end(); return; }
     let body = ''; for await (const ch of req) { body += ch; if (body.length > 2048) { res.writeHead(413, HEAD); res.end(); return; } }
     const f = new URLSearchParams(body);
-    if (!spend('create', ip, 4, 600000)) return landing(req, res, 429, 'You have started several sessions already. Wait a few minutes.');
+    if (!spend('create', ip, CREATE_MAX, 600000)) return landing(req, res, 429, 'You have started several sessions already. Wait a few minutes.');
     if (!keyOk(f.get('key'))) return landing(req, res, 403, 'Wrong host password.');
     if (rooms.size >= MAX_ROOMS) return landing(req, res, 503, 'Every session slot is in use (' + MAX_ROOMS + '). Try again later.');
     const code = newCode();

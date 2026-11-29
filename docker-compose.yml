@@ -13,6 +13,7 @@ services:
       TRUST_PROXY: "${TRUST_PROXY:-}"    # 1 ONLY when a tunnel / reverse proxy is the sole way in
       BASE_PATH: "${BASE_PATH:-}"        # e.g. /last-ember when it is one game on a shared site (games.example.com/last-ember)
       CREATE_KEY: "${CREATE_KEY:-}"      # if set, starting a session needs this password (joining only needs the code)
+      CREATE_PER_10MIN: "${CREATE_PER_10MIN:-15}"   # sessions one address may start in ten minutes
       MAX_ROOMS: "6"           # sessions running at once (each is a ~60 MB process)
       MAX_PLAYERS: "8"         # survivors per session
       ROOM_IDLE_MIN: "20"      # an empty session is saved and stopped after this many minutes
