@@ -59,7 +59,7 @@ Publishing to the internet:
 
 ## Fortress mode
 
-Pick **Fortress** next to the difficulty in the lobby (big screen or the host's phone; terminal: `fortress on`).
+Unfinished, so it is hidden: type `fortress on` in the lobby terminal (`fortress off`, or the MODE buttons that then appear, switch back).
 
 - The horde always comes from the **east**, onto a strip of ground 27 cells long and 9 deep with your fire at the west
   end. Nothing is built, and nobody walks, outside the strip.
@@ -289,7 +289,7 @@ Lost runs are kept in `saves/lost/`.
 
 ## Dev mode
 
-Main menu -> Dev mode: infinite funds, and the night to start on.
+Hidden by default: type `dev on` in the lobby terminal to show the Dev mode button. Then Main menu -> Dev mode: infinite funds, and the night to start on.
 
 ## Phones can't connect? (Windows + WSL)
 

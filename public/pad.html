@@ -1003,9 +1003,10 @@
       setS($('lReady'), 'display', iLead ? 'none' : '');
       $('lReady').classList.toggle('on', !!(me && me.ready));
       setT($('lReady'), me && me.ready ? "READY ✓  (tap to undo)" : 'TAP WHEN READY');
-      setS($('diffSeg'), 'display', host ? '' : 'none'); setS($('modeSeg'), 'display', host ? '' : 'none');
+      setS($('diffSeg'), 'display', host ? '' : 'none'); setS($('modeSeg'), 'display', host && GD.live.fort ? '' : 'none');
       document.querySelectorAll('#modeSeg [data-m]').forEach((b) => b.classList.toggle('on', (b.dataset.m === 'fortress') === !!GD.live.fort));
-      setS($('devTogSeg'), 'display', host ? '' : 'none');
+      if (!st.devPanel) devOpen = false;
+      setS($('devTogSeg'), 'display', host ? '' : 'none'); setS($('devToggle'), 'display', st.devPanel ? '' : 'none');
       if (!host && $('pterm').classList.contains('show')) { $('pterm').classList.remove('show'); $('termToggle').classList.remove('on'); }
       setS($('startBtn'), 'display', host ? '' : 'none');
       setT($('diffRO'), host ? '' : 'Difficulty: ' + ((GD.DIFFICULTY[st.diff] || {}).name || st.diff));

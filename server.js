@@ -272,7 +272,8 @@ const TERM_HELP = [
   'resurrect            carry on your last lost run from its last autosave',
   'graveyard            list lost runs;  resurrect <n> picks one',
   'money on|off         infinite funds',
-  'fortress on|off      Fortress mode (lobby only)',
+  'fortress on|off      Fortress mode, unfinished (lobby only)',
+  'dev on|off           show the Dev mode button in the lobby',
   'cash <n>             everyone starts the next game with $n extra',
   'night <n>            start the next game on night n',
   'wyrm on|off          a Bonewyrm every night from 10',
@@ -306,6 +307,7 @@ function runTerminal(line) {
       return loadSave(x.id, true) ? ['It rises again: ' + x.label.replace(/^(Autosave|Continue) · /, '') + '.'] : ['That run could not be brought back.'];
     }
     case 'fortress': if (sim.phase !== 'lobby') return ['Only in the lobby.']; sim.fortress = onOff(arg, sim.fortress); return ['Fortress mode ' + (sim.fortress ? 'ON' : 'OFF') + '.'];
+    case 'dev': sim.dev.panel = onOff(arg, sim.dev.panel); return ['Dev mode button ' + (sim.dev.panel ? 'shown' : 'hidden') + '.'];
     case 'money': sim.dev.money = onOff(arg, sim.dev.money); return ['Infinite funds ' + (sim.dev.money ? 'ON' : 'OFF') + '.'];
     case 'cash': {
       const n = Math.max(0, Math.min(1e6, parseInt(arg, 10) || 0));
@@ -368,7 +370,7 @@ function act(c, pid, a, v) {
         break;
       case 'pause': setPaused(v === undefined ? !paused : !!v); break;
       case 'diff': if (GD.DIFFICULTY[v] && sim.phase === 'lobby') sim.difficulty = v; break;
-      case 'mode': if (sim.phase === 'lobby') sim.fortress = v === 'fortress'; break;
+      case 'mode': if (sim.phase === 'lobby' && sim.fortress) sim.fortress = v === 'fortress'; break;   // buttons can only leave Fortress; the terminal turns it on
       case 'devMoney': sim.dev.money = v === undefined ? !sim.dev.money : !!v; break;
       case 'devWyrm': sim.dev.wyrm = v === undefined ? !sim.dev.wyrm : !!v; break;
       case 'devNight': if (sim.phase === 'lobby') sim.dev.startNight = Math.max(1, Math.min(99, v | 0)); break;
@@ -539,7 +541,7 @@ function sendStates(now) {
     if (!p || p.away) continue;
     const st = sim.padState(p);
     st.p = pid; st.paused = paused; st.speed = speed; st.v = PROTO; st.code = BUILD; st.roster = roster;   // not 'build': that is the player's selected build tool
-    st.devMoney = sim.dev.money; st.devNight = sim.dev.startNight; st.devWyrm = !!sim.dev.wyrm; st.now = Math.round(steady());
+    st.devMoney = sim.dev.money; st.devPanel = !!sim.dev.panel; st.devNight = sim.dev.startNight; st.devWyrm = !!sim.dev.wyrm; st.now = Math.round(steady());
     if (lobby) { st.saves = saveList; st.leader = lead; st.host = isHost(c); }
     const key = JSON.stringify(st, (k, v) => (k === 'now' ? undefined : v));
     const prev = c.stSent[pid];

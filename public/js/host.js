@@ -547,6 +547,10 @@
     $('kbBtn').textContent = kbOn() ? 'Keyboard player: ON' : 'Play on this keyboard';
     document.querySelectorAll('[data-diff]').forEach((b) => b.classList.toggle('on', b.dataset.diff === m.diff));
     document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', (b.dataset.mode === 'fortress') === !!m.fort));
+    // Fortress and Dev mode are switched on from the terminal only (`fortress on`, `dev on`)
+    document.querySelectorAll('[data-mode]').forEach((b) => { b.parentNode.style.display = m.fort ? '' : 'none'; });
+    if (!d.panel) devOpen = false;
+    $('devBtn').style.display = d.panel ? '' : 'none';
     $('devBtn').classList.toggle('on', devOpen || d.money || d.startNight > 1);
     $('devRow').style.display = devOpen ? 'flex' : 'none';
     $('devMoney').textContent = 'Infinite funds: ' + (d.money ? 'ON' : 'OFF');
