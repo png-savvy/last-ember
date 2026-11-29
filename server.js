@@ -14,6 +14,11 @@ let NV = require('./public/js/netview.js');
 
 let PORT = parseInt(process.env.PORT, 10) || 4500;
 const PORT_FIXED = !!process.env.PORT;
+// Hosting more than one game (gateway.js runs one copy of this server per session, see README "Hosting"):
+const HOST = process.env.HOST || '0.0.0.0';                 // the gateway keeps its sessions on 127.0.0.1
+const ROOM = process.env.LE_ROOM || '';                     // the session code, when this copy is one session of many
+const MAX_PLAYERS = parseInt(process.env.MAX_PLAYERS, 10) || 0, MAX_CONNS = parseInt(process.env.MAX_CONNS, 10) || 0;   // 0 = no limit (home use)
+const LOG_DIR = process.env.LOG_DIR || path.join(__dirname, 'logs');
 const PUBLIC = path.join(__dirname, 'public');
 const PROTO = 6;                       // clients compare this to spot a stale page
 // Fingerprint of the page code: an open page that sees it change (the server restarted with new code)
@@ -77,9 +82,10 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     res.writeHead(400); res.end('Bad request'); return;
   }
+  if (urlPath.indexOf('\0') >= 0) { res.writeHead(400); res.end('Bad request'); return; }      // (a NUL in a path made fs throw and took the server down)
   if (urlPath === '/info') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ joinUrl: joinUrl(), addresses: lanAddresses(), port: PORT }));
+    res.end(JSON.stringify({ joinUrl: joinUrl(), addresses: ROOM ? [] : lanAddresses(), port: PORT, room: ROOM || undefined }));
     return;
   }
   if (urlPath === '/qr.svg') {
@@ -102,7 +108,7 @@ const server = http.createServer(async (req, res) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); return; }
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
-      'Cache-Control': 'no-store',
+      'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
     });
     res.end(data);
   });
@@ -334,6 +340,7 @@ function toLobby() {
 const GLOBAL = new Set(['speed', 'term', 'resume', 'start', 'again', 'quit', 'pause', 'diff', 'mode', 'devMoney', 'devNight', 'forceNight', 'view', 'kick', 'save', 'load', 'delSave', 'makeHost', 'devWyrm']);
 // in the waiting room only the host (or a big screen) may run these
 const HOST_ONLY = new Set(['term', 'resume', 'start', 'diff', 'mode', 'devMoney', 'devNight', 'devWyrm', 'kick', 'load', 'delSave', 'makeHost']);
+let lastManualSave = -1e9;
 function act(c, pid, a, v) {
   if (GLOBAL.has(a)) {
     if (sim.phase === 'lobby' && HOST_ONLY.has(a) && !isHost(c)) {
@@ -374,7 +381,17 @@ function act(c, pid, a, v) {
       }
       case 'makeHost': if (sim.phase === 'lobby' && typeof v === 'string' && sim.getPlayer(v)) leaderId = v; break;
       case 'forceNight': if (sim.phase === 'day' && !paused) sim.startNight(); break;
-      case 'save': if (writeSave('save-' + Date.now())) note('Game saved · load it any time from the main menu'); break;
+      case 'save': {
+        if (steady() - lastManualSave < 3000) break;         // one at a time: a held key (or a script) cannot fill the disk
+        lastManualSave = steady();
+        if (writeSave('save-' + Date.now())) note('Game saved · load it any time from the main menu');
+        if (ROOM) try {                                      // a hosted session keeps its 12 newest hand-made saves
+          const mine = fs.readdirSync(SAVE_DIR).filter((f) => /^save-\d+\.json$/.test(f)).sort();
+          for (const f of mine.slice(0, Math.max(0, mine.length - 12))) fs.unlinkSync(path.join(SAVE_DIR, f));
+          refreshSaves();
+        } catch (e) { /* pruning is best effort */ }
+        break;
+      }
       case 'load': loadSave(v); break;
       case 'delSave': {
         if (sim.phase !== 'lobby' || !/^[a-z0-9-]{1,40}$/.test(String(v))) break;
@@ -418,6 +435,7 @@ function onMessage(c, m) {
   if (!m || typeof m.t !== 'string') return;
   if (m.t === 'hello') {                  // a phone (or any device) joins as a player
     const pid = c.id;
+    if (MAX_PLAYERS && !sim.getPlayer(pid) && sim.players.length >= MAX_PLAYERS) { send(c, { t: 'note', msg: 'This session is full (' + MAX_PLAYERS + ' survivors)' }); return; }
     claim(c, pid);
     const p = sim.addPlayer(pid, cleanName(m.name));
     p.noGhost = !!c.world;
@@ -432,6 +450,7 @@ function onMessage(c, m) {
     const slot = String(m.slot || '');
     if (!c.screen || !/^(kb|gp\d)$/.test(slot)) return;
     const pid = c.id + ':' + slot;
+    if (m.on && MAX_PLAYERS && !sim.getPlayer(pid) && sim.players.length >= MAX_PLAYERS) { send(c, { t: 'note', msg: 'This session is full (' + MAX_PLAYERS + ' survivors)' }); return; }
     if (m.on) { claim(c, pid); sim.addPlayer(pid, cleanName(m.name), { keyboard: slot === 'kb' }); }
     else release(c, pid);
     c.stSent = {};
@@ -455,7 +474,7 @@ function onMessage(c, m) {
   if (m.t === 'act') act(c, pid, String(m.a || ''), m.v);
   if (m.t === 'diag' && c.screen) {        // big-screen self report, for troubleshooting display problems
     try {
-      const dir = path.join(__dirname, 'logs'), file = path.join(dir, 'screen-diag.log');
+      const dir = LOG_DIR, file = path.join(dir, 'screen-diag.log');
       fs.mkdirSync(dir, { recursive: true });
       if (fs.existsSync(file) && fs.statSync(file).size > 500000) fs.renameSync(file, file + '.old');
       fs.appendFileSync(file, new Date().toISOString() + ' ' + JSON.stringify(m.d).slice(0, 4000) + '\n');
@@ -670,11 +689,12 @@ setInterval(() => {
 }, 8);
 
 // ---------------------------------------------------------------- connections
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 256 * 1024 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: ROOM ? 32 * 1024 : 256 * 1024 });   // hosted: nothing a device sends is anywhere near this
 wss.on('connection', (ws, req) => {
   const q = new URL(req.url, 'http://x').searchParams;
   const id = String(q.get('id') || '').slice(0, 40);
   if (!/^[a-zA-Z0-9_-]{6,40}$/.test(id)) { ws.close(); return; }
+  if (MAX_CONNS && conns.size >= MAX_CONNS && ![...conns].some((o) => o.id === id)) { ws.close(1013, 'full'); return; }
   // a newer tab with the same id takes over (e.g. the phone reloaded)
   for (const o of conns) if (o.id === id) { o.replaced = true; try { o.ws.close(); } catch (e) { /* ignore */ } }
   const c = { ws, id, pids: new Set(), world: false, screen: false, sSig: '', stSent: {}, alive: true };
@@ -682,7 +702,12 @@ wss.on('connection', (ws, req) => {
   ws.on('pong', () => { c.alive = true; });
   ws.on('error', () => {});
   send(c, { t: 'host', up: true, v: PROTO });
+  let burstAt = 0, burstN = 0;
   ws.on('message', (raw) => {
+    if (ROOM) {                                             // hosted: a device that floods the session is dropped
+      const now = steady(); if (now - burstAt > 1000) { burstAt = now; burstN = 0; }
+      if (++burstN > 600) { try { ws.terminate(); } catch (e) { /* ignore */ } return; }
+    }
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     try { onMessage(c, m); } catch (e) { console.error('message error', e); }
   });
@@ -703,12 +728,12 @@ setInterval(() => {
 let tries = 0;
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE' && process.env.LE_RESTARTED === '1' && tries++ < 50) {
-    setTimeout(() => server.listen(PORT, '0.0.0.0'), 100);    // the old server is still letting go of the port
+    setTimeout(() => server.listen(PORT, HOST), 100);    // the old server is still letting go of the port
     return;
   }
   if (e.code === 'EADDRINUSE' && !PORT_FIXED && tries++ < 20) {
     PORT++;                       // something else is on that port: quietly use the next one
-    setTimeout(() => server.listen(PORT, '0.0.0.0'), 50);
+    setTimeout(() => server.listen(PORT, HOST), 50);
     return;
   }
   if (e.code === 'EADDRINUSE') console.error(`\nPort ${PORT} is already in use. Pick another, e.g.:  PORT=4600 npm start\n`);
@@ -727,4 +752,7 @@ server.on('listening', () => {
   if (others.length) console.log(`  Other addresses: ${others.map((a) => `http://${a}:${PORT}`).join('  ')}`);
   console.log(`${line}\n  Ctrl+C to stop.\n`);
 });
-server.listen(PORT, '0.0.0.0');
+server.listen(PORT, HOST);
+if (process.send) server.on('listening', () => { try { process.send({ t: 'listening', port: PORT }); } catch (e) { /* the gateway went away */ } });
+// A hosted session is stopped by its gateway when everyone has left: keep the run so its code can pick it up again.
+if (ROOM) for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { if (sim.phase === 'day' || sim.phase === 'night') writeSave(autoId(), true, 'Continue'); } catch (e) { /* exit anyway */ } process.exit(0); });

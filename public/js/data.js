@@ -3,7 +3,7 @@
   'use strict';
 
   const WEAPONS = {
-    pistol: { name: 'Sidearm', desc: 'Reliable. Never runs dry.', cost: 0, dmg: 30, cd: 0.48, mag: 6, reload: 0.55,
+    pistol: { name: 'Sidearm', desc: 'Reliable. Never runs dry.', cost: 0, dmg: 26, cd: 0.48, mag: 6, reload: 0.55,
       spread: 0.035, speed: 950, range: 620, pellets: 1, pierce: 0, infinite: true, kind: 'bullet', knock: 40, sfx: 'pistol' },
     smg: { name: 'Buzzer SMG', desc: 'Fast and sloppy. Great early crowd control.', cost: 350, dmg: 11, cd: 0.072, mag: 34, reload: 1.3,
       spread: 0.11, speed: 950, range: 520, pellets: 1, pierce: 0, pack: 136, packCost: 40, kind: 'bullet', knock: 25, sfx: 'smg' },

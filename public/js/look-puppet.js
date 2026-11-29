@@ -15,14 +15,13 @@
     fxInk: '255,244,200',
     // what flies: scraps of black card, turning as they fall away from the screen
     fleck(R_, c, p) { const t = Math.max(0, p.life / p.max), q = (1 - t) * 12 + p.size * 3, s = 2.5 + p.size * 2; c.fillStyle = K; c.beginPath(); c.moveTo(p.x + Math.cos(q) * s, p.y + Math.sin(q) * s); c.lineTo(p.x + Math.cos(q + 2.2) * s, p.y + Math.sin(q + 2.2) * s * Math.abs(Math.sin(q))); c.lineTo(p.x + Math.cos(q + 4) * s * 0.7, p.y + Math.sin(q + 4) * s * 0.7); c.fill(); },
-    // the dead: the puppet dropped. Its card lies in two pieces with the holes still in it, the rod snapped beside it
+    // the dead: the puppet dropped. Its card lies in two pieces with the holes still in it
     body(R_, d, e, r, torn) {
       d.fillStyle = K; d.globalAlpha = 0.92;
       const piece = (ox, oy, rot, a0, a1) => { d.save(); d.translate(ox, oy); d.rotate(rot); d.beginPath(); d.ellipse(0, 0, r * 1.05, r * 0.72, 0, a0, a1); d.closePath(); for (let k = 0; k < 3; k++) hole(d, (k - 1) * r * 0.45, (a0 < 1 ? 1 : -1) * r * 0.3, Math.max(1, r * 0.1)); d.fill('evenodd'); d.restore(); };
       const gap = torn ? r * 0.9 : r * 0.22;
       piece(-gap, gap * 0.4, 0.2, 0, Math.PI); piece(gap, -gap * 0.4, -0.25, Math.PI, TAU);
       d.beginPath(); d.arc(r * (torn ? 2.2 : 1.5), r * 0.5, r * 0.45, 0, TAU); hole(d, r * (torn ? 2.2 : 1.5) + r * 0.12, r * 0.38, Math.max(1, r * 0.1)); d.fill('evenodd');
-      d.strokeStyle = K; d.lineWidth = 1.3; d.globalAlpha = 0.7; d.beginPath(); d.moveTo(-r * 0.3, r * 0.9); d.lineTo(-r * 1.6, r * 2.4); d.moveTo(-r * 1.9, r * 2.5); d.lineTo(-r * 3.0, r * 3.0); d.stroke();      // the rod, broken
       d.globalAlpha = 1;
     },
     // there is no blood in a shadow play. A wound tears the cloth: pinholes for a hit, a ragged rip with the lamp
@@ -87,7 +86,7 @@
       if (z.rage > 0 || z.burn > 0) { c.globalAlpha = za * 0.5; c.strokeStyle = z.burn > 0 ? '#fff0b0' : K; c.lineWidth = 1.4; c.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * TAU, d = rr * (i % 2 ? 1.8 : 1.4); c.lineTo(Math.cos(a) * d, Math.sin(a) * d); } c.stroke(); }
       if (z.chill > 0 || z.raised || z.stunImm > 0) { c.globalAlpha = za * 0.6; c.strokeStyle = K; c.lineWidth = 1.2; c.setLineDash([2, 5]); c.beginPath(); c.arc(0, 0, rr * 1.4, 0, TAU); c.stroke(); c.setLineDash([]); }
       c.restore();
-      if (far < 0.5) { c.globalAlpha = za * 0.45; c.strokeStyle = K; c.lineWidth = 1.2; c.beginPath(); c.moveTo(z.x, z.y); c.lineTo(z.x + (z.x - FIRE.x) * 0.05, z.y + 46 + r); c.stroke(); }      // the rod that works the puppet
+      // (no control rods: a few short sticks on some puppets read as stray lines; the owner asked for them gone)
       c.globalAlpha = 1;
     },
     player(R_, c, p) {
@@ -105,7 +104,6 @@
       hole(c, -1.5, 0, 4.2); hole(c, -2, -8, 1.5); hole(c, -2, 8, 1.5); hole(c, 5.5, -2.6, 1.3); hole(c, 5.5, 2.6, 1.3);
       c.fill('evenodd');
       c.restore();
-      c.strokeStyle = K; c.globalAlpha = 0.5; c.lineWidth = 1.4; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + (p.x - FIRE.x) * 0.05, p.y + 66); c.stroke(); c.globalAlpha = 1;
     },
     sprite(R_, id) {
       const def = GD.STRUCTS[id]; if (!def) return null;

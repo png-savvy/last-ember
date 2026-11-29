@@ -1,0 +1,10 @@
+.git
+node_modules
+saves
+logs
+data
+docs
+test
+*.md
+.claude
+.env

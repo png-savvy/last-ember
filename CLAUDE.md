@@ -8,7 +8,7 @@ window into it. README.md is the player-facing reference (controls, enemies, gea
 - `npm start` runs `run.js`, a launcher that restarts `server.js` by itself when server.js changes: the server saves
   the exact running game, exits with code 75, and the new one resumes it. Port 4500 (next free one if taken).
 - `npm test` = `test/bot.js` (headless bots + every enemy/build behaviour), `test/server-smoke.js`, `test/autosave.js`,
-  `test/guns.js` (every gun at every upgrade milestone, ~1 min).
+  `test/guns.js` (every gun at every upgrade milestone, ~1 min), `test/fortress.js`, `test/gateway.js`.
   `server-smoke` has one timing-sensitive assert ("paused from the phone") that can fail when run right after
   bot.js under load; it passes alone.
 - `npm run check` runs the same suite quietly: one line per file, output only for a failure. Use this, not `npm test`,
@@ -89,6 +89,14 @@ window into it. README.md is the player-facing reference (controls, enemies, gea
   over the world (`lk.overlay` -> `R.lkLayer`) and draws kill threads onto it (`lk.event`, cleared by `lk.reset`). Queued, one at a time with his sign-off: 
   (none left: Shadow puppet theatre is `look-puppet.js`, id `puppet`; A child drew this is `look-kid.js`, id `kid`,
   which repaints the ground each dawn from `R.kidNight`). All seven looks he asked for are in.
+- Painted looks (owner chose both from concept art in `docs/concept-*.jpg`): `look-knife.js` (id `knife`) holds the
+  paint toolkit `R.PAINT.make(cfg)` and `look-swirl.js` (id `swirl`) is a second config of it, so knife must load first.
+  Ground is painted once; zombies/survivors are flat drawings repainted stroke by stroke and cached per type/colour;
+  builds are the classic sprite repainted (`lk.sprite`); the night is a half-size sheet of strokes on `R.lkTop`
+  (`lk.top`, a layer above the darkness) masked every other frame by drawing `R.light` with `destination-in` (no pixel
+  read-back from the game canvas; reads are only from the look's own small offscreen canvases at build time). Light
+  is added in `lk.over` as warm additive glows and a flashlight wedge (the darkness alone made lit areas too faint).
+  `STYLES[].more` hides a look behind "View more" in the Graphics panel (woodcut, watercolour).
 - Blood is per look: `lk.splat(R, decalsCtx, x, y, r, bile, alpha, ang)` replaces the classic ground blood for that look
   (and switches off classic pools and landing drops); `lk.tick` runs each frame (watercolour drips). The owner singled
   out the cross-stitch threads as the model: gore should be made of the look's own medium (smears, cut wedges,
@@ -100,6 +108,22 @@ window into it. README.md is the player-facing reference (controls, enemies, gea
   pays 77% at once, the rest arrives as cash drops (`DROP`); gun upgrade level L costs `UPG.first[gun] * 1.2^L` (rounded
   to $10) and multiplies damage by `1.2^L`, max level 40 (Mk 41); `MILESTONES` [5, 10, 15] = Mk 6/11/16 add the gun's
   three `GUN_PERKS`; a gun on a turret costs `GT_COST[gun]` and fires at `GUN_TURRET` dmg/rate x `mul[gun]`.
+
+## Hosting: gateway.js, Docker
+
+`gateway.js` (`npm run serve`, the Docker `CMD`) is the public front: it forks one `server.js` per session on
+127.0.0.1 (env `LE_ROOM`=code, `HOST`, `SAVE_DIR`/`LOG_DIR` under `DATA_DIR/rooms/<CODE>`, `PUBLIC_URL`=base`/j/<CODE>`,
+`MAX_PLAYERS`, `MAX_CONNS`, `LIVE=0`), remembers the visitor's session in the `le_room` cookie and proxies every other
+request and the `/ws` upgrade to that child, so pages keep their absolute paths. Own routes: `/lobby`, `/new` (POST),
+`/join`, `/j/<CODE>[/screen|pad]`, `/leave`, `/healthz`. Limits live there (rooms, sockets per room/IP, create and
+code-guess budgets, same-origin check on `/new` and `/ws`, optional `CREATE_KEY`). `server.js` only changes behaviour
+when `LE_ROOM` is set (flood drop, save pruning, save-on-SIGTERM, no LAN addresses in `/info`); `npm start` is the
+unchanged single LAN game. Known gap, accepted: inside a session everyone is trusted (screen = host, player ids can
+be taken over). `test/gateway.js` covers codes, isolation, limits and the old crash. Docker itself is not installed on
+the dev machine: the image has never been built here. Security review notes: a cookie is a code guess too (every
+miss is budgeted, a locked address is refused right codes as well); landing pages must not send
+`Referrer-Policy: no-referrer` (browsers then post `Origin: null` and `/new` refuses it); proxied HTML gets a CSP
+limited to its own host; `TRUST_PROXY=1` only when the tunnel is the sole way in.
 
 ## Fortress mode
 

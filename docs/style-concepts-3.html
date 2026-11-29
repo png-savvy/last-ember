@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Last Ember - painted style concepts</title>
+<style>
+body{background:#14161a;color:#ddd;font:15px/1.5 "Segoe UI",sans-serif;margin:0;padding:24px;max-width:1340px;margin:auto}
+h1{font-size:24px}h2{margin:38px 0 6px;font-size:20px;color:#ffd9a0}p{margin:4px 0 12px;color:#aab}
+figure{margin:0 0 26px}canvas{width:100%;height:auto;display:block;border-radius:6px;background:#000}figcaption{padding:8px 2px;color:#ccd}
+b{color:#fff}
+</style></head><body>
+<h1>Last Ember: two painted looks, three concepts each</h1>
+<p>Generated in the browser: each picture is a flat top-down game scene repainted stroke by stroke. Open with <code>?only=a1</code> ... <code>b3</code> for a single picture.</p>
+<div id="out"></div>
+<script>
+'use strict';
+const W = 1280, H = 720, TAU = Math.PI * 2;
+function mulberry(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeNoise(seed) {
+  const h = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7 + seed * 17.31) * 43758.5453; return n - Math.floor(n); };
+  return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v; };
+}
+const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+
+// ------------------------------------------------------------------ the three scenes (same game moments for both looks)
+function scenes() {
+  const R = mulberry(77), r = (a, b) => a + R() * (b - a);
+  const horde = (n, x0, x1, y0, y1, tx, ty, types) => { const o = []; for (let i = 0; i < n; i++) { const x = r(x0, x1), y = r(y0, y1), t = types && R() < 0.22 ? types[(R() * types.length) | 0] : 'walker';
+    o.push({ x, y, ang: Math.atan2(ty - y, tx - x) + r(-0.25, 0.25), r: t === 'brute' ? 19 : t === 'runner' ? 10 : 13, type: t, wob: r(0, 6) }); } return o; };
+  const vwall = (x, y0, y1, t, skip) => { const o = []; for (let y = y0; y < y1; y += 40) if (!skip || !skip(y)) o.push([x, y, 40, 40, t]); return o; };
+  const hwall = (y, x0, x1, t) => { const o = []; for (let x = x0; x < x1; x += 40) o.push([x, y, 40, 40, t]); return o; };
+  const s1 = { view: [705, 372, 1.55], name: 'Night siege', fire: { x: 500, y: 372, k: 1 },
+    walls: vwall(760, 180, 580, 'wood', (y) => y === 340).concat(hwall(180, 560, 760, 'wood'), hwall(540, 600, 760, 'steel')),
+    turrets: [{ x: 700, y: 250, ang: -0.12, fire: [1010, 214] }, { x: 700, y: 490, ang: 0.2 }], lamps: [{ x: 820, y: 360 }],
+    survivors: [{ x: 610, y: 392, ang: 0.02, col: 0, fire: [905, 398] }, { x: 648, y: 290, ang: -0.22, col: 1 }],
+    zombies: horde(17, 850, 1250, 150, 600, 780, 360, ['runner', 'brute']).concat(horde(3, 380, 620, 640, 715, 500, 372)),
+    corpses: [{ x: 842, y: 330, r: 13 }, { x: 905, y: 430, r: 13 }, { x: 800, y: 470, r: 10 }], blood: [[842, 330, 26], [905, 430, 22], [960, 300, 16], [800, 470, 18], [870, 380, 14]], path: [[1280, 372], [900, 350], [700, 380], [500, 372]] };
+  const s2 = { view: [585, 375, 1.6], name: 'The Abomination', fire: { x: 400, y: 380, k: 0.75, ring: true },
+    walls: vwall(640, 140, 300, 'wood').concat(vwall(640, 460, 620, 'wood'), [[640, 300, 40, 40, 'broken'], [640, 420, 40, 40, 'broken']]),
+    turrets: [{ x: 560, y: 220, ang: 0.6, fire: [700, 330] }], lamps: [],
+    survivors: [{ x: 470, y: 300, ang: 0.25, col: 0, fire: [690, 352] }, { x: 500, y: 470, ang: -0.4, col: 1, fire: [700, 392] }, { x: 330, y: 250, ang: 0.4, col: 2 }],
+    zombies: [{ x: 730, y: 368, ang: Math.PI, r: 50, type: 'boss', wob: 1 }].concat(horde(11, 860, 1250, 140, 620, 640, 370, ['runner'])),
+    corpses: [{ x: 590, y: 372, r: 13 }, { x: 820, y: 250, r: 13 }], blood: [[590, 372, 26], [700, 430, 30], [690, 300, 22], [820, 250, 20], [760, 470, 16]], debris: [[610, 330], [598, 402], [620, 372], [585, 310], [604, 440], [570, 350]], path: [[1280, 360], [800, 372], [400, 380]] };
+  const s3 = { view: [705, 360, 1.45], name: 'Fortress: the long strip', fire: { x: 330, y: 360, k: 0.9 }, strip: [240, 180, 540],
+    camps: [{ x: 460, y: 250 }, { x: 460, y: 470 }, { x: 580, y: 360 }],
+    walls: vwall(800, 200, 520, 'wood', (y) => y === 360).concat([[800, 360, 40, 40, 'steel']]), turrets: [{ x: 720, y: 270, ang: 0.1, fire: [960, 290] }, { x: 720, y: 450, ang: -0.08, fire: [1000, 430] }], lamps: [{ x: 900, y: 196 }, { x: 900, y: 524 }],
+    survivors: [{ x: 650, y: 330, ang: 0.05, col: 0, fire: [880, 342] }, { x: 640, y: 420, ang: 0.0, col: 1 }],
+    zombies: horde(26, 870, 1270, 200, 520, 800, 360, ['runner', 'brute']), corpses: [{ x: 860, y: 300, r: 13 }, { x: 880, y: 420, r: 13 }, { x: 930, y: 360, r: 13 }],
+    blood: [[860, 300, 24], [880, 420, 24], [930, 360, 20], [990, 250, 16], [1010, 470, 18]], path: [[1280, 360], [330, 360]] };
+  return [s1, s2, s3];
+}
+
+// ------------------------------------------------------------------ flat reference picture + "how much detail here" map
+function drawRef(sc, P, seed) {
+  const cv = mk(), g = cv.getContext('2d'), R = mulberry(seed), r = (a, b) => a + R() * (b - a), pick = (a) => a[(R() * a.length) | 0];
+  const imp = mk(), m = imp.getContext('2d'); m.fillStyle = '#000'; m.fillRect(0, 0, W, H);
+  const mark = (x, y, rad, v) => { const q = m.createRadialGradient(x, y, rad * 0.35, x, y, rad); q.addColorStop(0, `rgba(255,255,255,${v})`); q.addColorStop(1, 'rgba(255,255,255,0)'); m.fillStyle = q; m.beginPath(); m.arc(x, y, rad, 0, TAU); m.fill(); };
+  const F = sc.fire, V = sc.view || [W / 2, H / 2, 1], Z = V[2], tx = W / 2 - V[0] * Z, ty = H / 2 - V[1] * Z;
+  g.setTransform(Z, 0, 0, Z, tx, ty); m.setTransform(Z, 0, 0, Z, tx, ty);
+  g.fillStyle = P.ground[0]; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 520; i++) { g.globalAlpha = r(0.25, 0.6); g.fillStyle = pick(P.ground); g.beginPath(); g.ellipse(r(0, W), r(0, H), r(30, 130), r(14, 60), r(0, 3), 0, TAU); g.fill(); }
+  if (sc.path) { g.globalAlpha = 0.75; g.strokeStyle = P.path; g.lineWidth = 54; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); sc.path.forEach((p, i) => i ? g.lineTo(p[0], p[1] + Math.sin(i * 2.1) * 14) : g.moveTo(p[0], p[1])); g.stroke();
+    g.globalAlpha = 0.5; g.strokeStyle = P.path2; g.lineWidth = 22; g.stroke(); }
+  for (let i = 0; i < 46; i++) { const a = r(0, TAU), d = r(0, 150) * Math.sqrt(R()); g.globalAlpha = 0.5; g.fillStyle = pick(P.dirt); g.beginPath(); g.ellipse(F.x + Math.cos(a) * d, F.y + Math.sin(a) * d, r(20, 50), r(12, 30), r(0, 3), 0, TAU); g.fill(); }
+  g.globalAlpha = 0.8; g.lineWidth = 2.2; g.lineCap = 'round';
+  for (let i = 0; i < 1100; i++) { const x = r(0, W), y = r(0, H); g.strokeStyle = pick(P.tuft); g.beginPath(); g.moveTo(x, y); g.lineTo(x + r(-5, 5), y - r(6, 13)); g.stroke(); }
+  g.globalAlpha = 1;
+  for (const b of sc.blood || []) for (let i = 0; i < 9; i++) { const a = r(0, TAU), d = r(0, b[2]); g.globalAlpha = 0.85; g.fillStyle = pick(P.blood); g.beginPath(); g.ellipse(b[0] + Math.cos(a) * d, b[1] + Math.sin(a) * d, r(4, b[2] * 0.6), r(3, b[2] * 0.4), r(0, 3), 0, TAU); g.fill(); }
+  g.globalAlpha = 1;
+  const zombie = (z, dead) => {
+    const rr = z.r, boss = z.type === 'boss', skin = dead ? P.zdead : boss ? P.boss : z.type === 'brute' ? P.zskin[2] : z.type === 'runner' ? P.zskin[1] : P.zskin[0];
+    g.save(); g.translate(z.x, z.y);
+    g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(4, 6, rr * 1.15, rr * 0.9, 0, 0, TAU); g.fill();
+    g.rotate(z.ang || 0);
+    if (!dead) { g.strokeStyle = skin; g.lineWidth = rr * (boss ? 0.5 : 0.42); g.lineCap = 'round'; const w = Math.sin(z.wob || 0) * rr * 0.3;
+      g.beginPath(); g.moveTo(rr * 0.1, -rr * 0.75); g.lineTo(rr * 1.35 + w, -rr * 0.55); g.moveTo(rr * 0.1, rr * 0.75); g.lineTo(rr * 1.25 - w, rr * 0.5); g.stroke();
+      g.fillStyle = P.zdark; g.beginPath(); g.arc(rr * 1.4 + w, -rr * 0.55, rr * 0.2, 0, TAU); g.arc(rr * 1.3 - w, rr * 0.5, rr * 0.2, 0, TAU); g.fill(); }
+    g.fillStyle = P.zcloth[(z.x | 0) % P.zcloth.length]; g.beginPath(); g.ellipse(0, 0, rr * 0.78, rr * (dead ? 1.25 : 1.0), 0, 0, TAU); g.fill();
+    g.fillStyle = P.zdark; g.beginPath(); g.ellipse(-rr * 0.2, rr * 0.3, rr * 0.3, rr * 0.36, 0.4, 0, TAU); g.fill();
+    if (boss) { g.fillStyle = P.bone; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(-rr * 0.55, i * rr * 0.24 - 4); g.lineTo(-rr * 1.05, i * rr * 0.26); g.lineTo(-rr * 0.55, i * rr * 0.24 + 4); g.fill(); }
+      g.fillStyle = P.blood[0]; g.beginPath(); g.ellipse(rr * 0.15, 0, rr * 0.3, rr * 0.55, 0, 0, TAU); g.fill(); }
+    g.fillStyle = skin; g.beginPath(); g.arc(rr * (dead ? 0.95 : 0.42), dead ? rr * 0.3 : 0, rr * 0.5, 0, TAU); g.fill();
+    g.fillStyle = P.zdark; g.beginPath(); g.arc(rr * 0.3, -rr * 0.12, rr * 0.2, 0, TAU); g.fill();
+    g.restore(); mark(z.x, z.y, rr * 2.6, dead ? 0.6 : 1);
+  };
+  for (const c of sc.corpses || []) zombie({ x: c.x, y: c.y, r: c.r, ang: c.x * 1.7, type: 'walker' }, true);
+  for (const d of sc.debris || []) { g.save(); g.translate(d[0], d[1]); g.rotate(d[0]); g.fillStyle = P.wood[1]; g.fillRect(-12, -4, 24, 8); g.fillStyle = P.wood[2]; g.fillRect(-12, -4, 24, 2); g.restore(); mark(d[0], d[1], 22, 0.7); }
+  for (const w of sc.walls || []) {
+    const [x, y, ww, hh, t] = w, C = t === 'steel' ? P.steel : P.wood;
+    if (t === 'broken') { g.fillStyle = C[0]; g.fillRect(x + 6, y + 22, 28, 12); g.fillStyle = C[1]; g.fillRect(x + 2, y + 4, 12, 10); mark(x + 20, y + 20, 34, 0.7); continue; }
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x + 6, y + 7, ww, hh);
+    g.fillStyle = C[1]; g.fillRect(x, y, ww, hh); g.fillStyle = C[0]; for (let k = 1; k < 4; k++) g.fillRect(x, y + k * 10 - 1, ww, 2.4);
+    g.fillStyle = C[2]; g.fillRect(x, y, ww, 4); g.fillRect(x, y, 4, hh); g.fillStyle = C[0]; g.fillRect(x + ww - 3, y, 3, hh); g.fillRect(x, y + hh - 3, ww, 3);
+    if (t === 'steel') { g.fillStyle = C[2]; for (const q of [[7, 7], [33, 7], [7, 33], [33, 33]]) { g.beginPath(); g.arc(x + q[0], y + q[1], 2.6, 0, TAU); g.fill(); } }
+    mark(x + ww / 2, y + hh / 2, 44, 0.75);
+  }
+  const stones = (x, y, rad) => { for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + 0.3; g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.ellipse(x + Math.cos(a) * rad + 2, y + Math.sin(a) * rad + 3, rad * 0.3, rad * 0.24, a, 0, TAU); g.fill();
+    g.fillStyle = P.stone[i % P.stone.length]; g.beginPath(); g.ellipse(x + Math.cos(a) * rad, y + Math.sin(a) * rad, rad * 0.3, rad * 0.24, a, 0, TAU); g.fill(); }
+    g.strokeStyle = P.wood[0]; g.lineWidth = rad * 0.36; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { const a = 0.5 + i * TAU / 6; g.beginPath(); g.moveTo(x - Math.cos(a) * rad * 0.7, y - Math.sin(a) * rad * 0.7); g.lineTo(x + Math.cos(a) * rad * 0.7, y + Math.sin(a) * rad * 0.7); g.stroke(); } mark(x, y, rad * 3, 1); };
+  stones(F.x, F.y, 26); for (const c of sc.camps || []) stones(c.x, c.y, 17);
+  for (const l of sc.lamps || []) { g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(l.x - 9, l.y - 7, 24, 22); g.fillStyle = P.steel[0]; g.fillRect(l.x - 12, l.y - 12, 24, 24); g.fillStyle = P.steel[2]; g.fillRect(l.x - 12, l.y - 12, 24, 4); mark(l.x, l.y, 40, 0.8); }
+  for (const t of sc.turrets || []) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(t.x - 12, t.y - 11, 36, 36); g.fillStyle = P.steel[0]; g.fillRect(t.x - 17, t.y - 17, 34, 34); g.fillStyle = P.steel[1]; g.fillRect(t.x - 17, t.y - 17, 34, 5); g.fillRect(t.x - 17, t.y - 17, 5, 34);
+    g.save(); g.translate(t.x, t.y); g.rotate(t.ang); g.fillStyle = P.gun; g.fillRect(0, -5, 30, 10); g.fillStyle = P.steel[2]; g.fillRect(0, -5, 30, 3); g.fillStyle = P.turret; g.beginPath(); g.arc(0, 0, 11, 0, TAU); g.fill(); g.fillStyle = P.steel[2]; g.beginPath(); g.arc(-3, -3, 4, 0, TAU); g.fill(); g.restore(); mark(t.x, t.y, 52, 1); }
+  for (const z of sc.zombies) zombie(z);
+  for (const s of sc.survivors) { const col = P.surv[s.col % P.surv.length];
+    g.save(); g.translate(s.x, s.y); g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(4, 6, 16, 13, 0, 0, TAU); g.fill(); g.rotate(s.ang);
+    g.fillStyle = P.boot; g.beginPath(); g.ellipse(-5, -7, 6, 4, 0, 0, TAU); g.ellipse(-3, 8, 6, 4, 0, 0, TAU); g.fill();
+    g.strokeStyle = col[1]; g.lineWidth = 6.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -11); g.lineTo(15, -4); g.moveTo(0, 11); g.lineTo(19, 3); g.stroke();
+    g.fillStyle = P.gun; g.fillRect(12, -2.6, 24, 5.2); g.fillStyle = col[0]; g.beginPath(); g.ellipse(0, 0, 9.5, 15, 0, 0, TAU); g.fill(); g.fillStyle = col[1]; g.beginPath(); g.ellipse(-3, 0, 5, 12, 0, 0, TAU); g.fill();
+    g.fillStyle = P.skin; g.beginPath(); g.arc(3, 0, 7.6, 0, TAU); g.fill(); g.fillStyle = P.hair; g.beginPath(); g.arc(1.4, 0, 7.6, 1.2, TAU - 1.2); g.fill(); g.restore(); mark(s.x, s.y, 46, 1); }
+  // darkness with holes for every light
+  const D = mk(), d = D.getContext('2d'); d.setTransform(Z, 0, 0, Z, tx, ty); d.fillStyle = P.dark; d.fillRect(0, 0, W, H);
+  if (sc.strip) { d.fillStyle = P.dark2; d.fillRect(0, 0, W, sc.strip[1]); d.fillRect(0, sc.strip[2], W, H); d.fillRect(0, 0, sc.strip[0], H); }
+  d.globalCompositeOperation = 'destination-out';
+  const hole = (x, y, rad, a) => { const q = d.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(0.45, `rgba(0,0,0,${a * 0.75})`); q.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = q; d.beginPath(); d.arc(x, y, rad, 0, TAU); d.fill(); };
+  hole(F.x, F.y, 330 * F.k, 1); for (const c of sc.camps || []) hole(c.x, c.y, 170, 0.95); for (const l of sc.lamps || []) hole(l.x, l.y, 200, 0.95);
+  for (const t of sc.turrets || []) hole(t.x, t.y, 70, 0.6);
+  for (const s of sc.survivors) { hole(s.x, s.y, 80, 0.8); const q = d.createRadialGradient(s.x, s.y, 10, s.x, s.y, 360); q.addColorStop(0, 'rgba(0,0,0,0.95)'); q.addColorStop(0.7, 'rgba(0,0,0,0.6)'); q.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = q; d.beginPath(); d.moveTo(s.x, s.y); d.arc(s.x, s.y, 360, s.ang - 0.34, s.ang + 0.34); d.closePath(); d.fill(); }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(D, 0, 0); g.setTransform(Z, 0, 0, Z, tx, ty);
+  g.globalCompositeOperation = 'lighter';
+  const glow = (x, y, rad, c, a) => { const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill(); };
+  glow(F.x, F.y, 280 * F.k, P.glow, 0.4); for (const c of sc.camps || []) glow(c.x, c.y, 130, P.glow, 0.36); for (const l of sc.lamps || []) glow(l.x, l.y, 150, P.lamp, 0.3);
+  g.globalCompositeOperation = 'source-over';
+  const flame = (x, y, rad) => { const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, P.flame[0]); q.addColorStop(0.45, P.flame[1]); q.addColorStop(0.8, P.flame[2]); q.addColorStop(1, 'rgba(160,40,10,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill(); };
+  flame(F.x, F.y, 30 * (0.6 + 0.4 * F.k)); for (const c of sc.camps || []) flame(c.x, c.y, 19); for (const l of sc.lamps || []) { g.fillStyle = P.flame[0]; g.beginPath(); g.arc(l.x, l.y, 7, 0, TAU); g.fill(); }
+  if (F.ring) { g.strokeStyle = P.warn; g.lineWidth = 5; g.setLineDash([16, 11]); g.beginPath(); g.arc(F.x, F.y, 62, 0, TAU); g.stroke(); g.setLineDash([]); mark(F.x, F.y, 90, 0.9); }
+  const shot = (x, y, a, to) => { g.strokeStyle = P.tracer; g.lineWidth = 2.6; g.globalAlpha = 0.9; g.beginPath(); g.moveTo(x + Math.cos(a) * 38, y + Math.sin(a) * 38); g.lineTo(to[0], to[1]); g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = P.flame[0]; g.save(); g.translate(x + Math.cos(a) * 38, y + Math.sin(a) * 38); g.rotate(a); g.beginPath(); g.moveTo(0, -6); g.lineTo(20, 0); g.lineTo(0, 6); g.lineTo(5, 0); g.fill(); g.restore();
+    for (let i = 0; i < 6; i++) { g.fillStyle = pick(P.blood); g.beginPath(); g.arc(to[0] + r(-4, 14), to[1] + r(-10, 10), r(1.5, 4), 0, TAU); g.fill(); } mark(to[0], to[1], 26, 0.8); };
+  for (const s of sc.survivors) if (s.fire) shot(s.x, s.y, Math.atan2(s.fire[1] - s.y, s.fire[0] - s.x), s.fire);
+  for (const t of sc.turrets || []) if (t.fire) shot(t.x, t.y, Math.atan2(t.fire[1] - t.y, t.fire[0] - t.x), t.fire);
+  for (const z of sc.zombies) { const rr = z.r, ca = Math.cos(z.ang), sa = Math.sin(z.ang); g.fillStyle = P.eye; for (const sd of [-1, 1]) { g.beginPath(); g.arc(z.x + ca * rr * 0.6 - sa * rr * 0.2 * sd, z.y + sa * rr * 0.6 + ca * rr * 0.2 * sd, Math.max(1.6, rr * 0.1), 0, TAU); g.fill(); } }
+  return { ref: g.getImageData(0, 0, W, H).data, imp: m.getImageData(0, 0, W, H).data, lights: [[F.x, F.y, 300 * F.k]].concat((sc.camps || []).map((c) => [c.x, c.y, 150]), (sc.lamps || []).map((l) => [l.x, l.y, 160])).map((l) => [l[0] * Z + tx, l[1] * Z + ty, l[2] * Z]) };
+}
+
+// ------------------------------------------------------------------ the two painters
+function painter(o, data, seed) {
+  const g = o.getContext('2d'), R = mulberry(seed), r = (a, b) => a + R() * (b - a), N = makeNoise(seed), N2 = makeNoise(seed + 9);
+  const at = (x, y) => { const i = ((y < 0 ? 0 : y >= H ? H - 1 : y | 0) * W + (x < 0 ? 0 : x >= W ? W - 1 : x | 0)) * 4; return i; };
+  const col = (x, y, j, warm) => { const i = at(x, y), k = 1 + r(-j, j), w = warm ? r(-warm, warm) : 0; const c = (v) => Math.max(0, Math.min(255, v)) | 0;
+    return [c(data.ref[i] * k + w * 30), c(data.ref[i + 1] * k), c(data.ref[i + 2] * k - w * 30)]; };
+  const impAt = (x, y) => data.imp[at(x, y)] / 255;
+  const spot = (minImp) => { for (let k = 0; k < 40; k++) { const x = r(0, W), y = r(0, H); if (impAt(x, y) >= minImp * (0.6 + 0.4 * R())) return [x, y]; } return [r(0, W), r(0, H)]; };
+  return { g, R, r, N, N2, col, impAt, spot };
+}
+// A. Palette knife: thick flat dabs laid mostly upright, each with a lit ridge and a shadow side, like wet oil paint
+function paintKnife(o, data, seed) {
+  const T = painter(o, data, seed), { g, r, R } = T;
+  g.fillStyle = '#16282c'; g.fillRect(0, 0, W, H);
+  const TEAL = [[30, 56, 60], [40, 70, 64], [24, 44, 54], [50, 78, 66], [34, 50, 74], [58, 66, 50], [22, 36, 40], [46, 60, 78]];
+  const dab = (x, y, len, wid, jit) => {
+    const im = T.impAt(x, y), a = im > 0.45 ? -1.3 + (T.N2(x / 26, y / 26) - 0.5) * 2.6 : -1.38 + (T.N(x / 110, y / 110) - 0.5) * 1.5;
+    let c = T.col(x, y, jit, 0.35);
+    if ((c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15) < 62) { const n = TEAL[(R() * TEAL.length) | 0], k = im < 0.3 ? 0.6 : 0.3; c = [c[0] * (1 - k) + n[0] * k, c[1] * (1 - k) + n[1] * k, c[2] * (1 - k) + n[2] * k].map((v) => v | 0); }
+    const s = `rgb(${c[0]},${c[1]},${c[2]})`;
+    g.save(); g.translate(x, y); g.rotate(a);
+    g.fillStyle = s; g.beginPath(); g.moveTo(-len / 2, -wid / 2 + r(-1, 1)); g.lineTo(len / 2 + r(-2, 2), -wid / 2 + r(-1.5, 1.5)); g.lineTo(len / 2 + r(-2, 2), wid / 2 + r(-1.5, 1.5)); g.lineTo(-len / 2 + r(-2, 2), wid / 2); g.closePath(); g.fill();
+    g.globalAlpha = 0.34; g.strokeStyle = `rgb(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 55)},${Math.min(255, c[2] + 45)})`; g.lineWidth = Math.max(1, wid * 0.16);
+    g.beginPath(); g.moveTo(-len * 0.42, -wid * 0.3); g.lineTo(len * 0.42, -wid * 0.32); g.stroke();
+    g.globalAlpha = 0.5; g.fillStyle = g.strokeStyle; g.fillRect(len / 2 - Math.max(1.5, wid * 0.18), -wid / 2, Math.max(1.5, wid * 0.18), wid);          // paint piled up where the knife lifted
+    g.globalAlpha = 0.4; g.strokeStyle = `rgb(${(c[0] * 0.45) | 0},${(c[1] * 0.45) | 0},${(c[2] * 0.5) | 0})`; g.lineWidth = Math.max(1, wid * 0.14);
+    g.beginPath(); g.moveTo(-len * 0.45, wid * 0.42); g.lineTo(len * 0.45, wid * 0.42); g.stroke();
+    g.restore(); g.globalAlpha = 1;
+  };
+  for (let i = 0; i < 4200; i++) dab(r(0, W), r(0, H), r(60, 96), r(20, 30), 0.22);
+  for (let i = 0; i < 9000; i++) dab(r(0, W), r(0, H), r(32, 50), r(11, 17), 0.18);
+  for (let i = 0; i < 16000; i++) { const p = R() < 0.75 ? T.spot(0.25) : [r(0, W), r(0, H)]; dab(p[0], p[1], r(15, 24), r(6, 9), 0.14); }
+  for (let i = 0; i < 22000; i++) { const p = T.spot(0.5); dab(p[0], p[1], r(8, 13), r(3.2, 5), 0.1); }
+}
+// B. Swirling night: long ropes of paint that curl round every light, a violet dark with cream streaks, and small crisp
+//    dabs on everything that matters so the game still reads like fine pixel work
+function paintSwirl(o, data, seed) {
+  const T = painter(o, data, seed), { g, r, R } = T, L = data.lights;
+  const ang = (x, y) => { let a = T.N(x / 230, y / 230) * TAU * 1.3, vx = Math.cos(a), vy = Math.sin(a);
+    for (const l of L) { const dx = x - l[0], dy = y - l[1], d = Math.hypot(dx, dy) || 1, Rr = l[2] * 1.5; if (d < Rr) { const w = Math.pow(1 - d / Rr, 0.8) * 3.2; vx += -dy / d * w; vy += dx / d * w; } }
+    return Math.atan2(vy, vx); };
+  g.fillStyle = '#1a1c4a'; g.fillRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
+  const NIGHT = [[42, 46, 134], [58, 64, 160], [34, 38, 104], [74, 86, 182], [30, 32, 86], [86, 74, 170], [40, 84, 150], [28, 60, 110]], CREAM = [[236, 222, 160], [214, 204, 150], [244, 232, 180], [200, 190, 130]];
+  const rope = (x, y, len, wid, jit, mode) => {
+    let c = T.col(x, y, jit, 0.25); const lum = (c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15) / 255;
+    if (mode === 'cream') { if (lum > 0.2 || T.impAt(x, y) > 0.2 || T.N2(x / 140, y / 140) < 0.42) return; c = CREAM[(R() * CREAM.length) | 0]; }
+    else if (lum < 0.22) { const n = NIGHT[(R() * NIGHT.length) | 0], k = T.impAt(x, y) < 0.3 ? 0.62 : 0.2; c = [c[0] * (1 - k) + n[0] * k, c[1] * (1 - k) + n[1] * k, c[2] * (1 - k) + n[2] * k].map((v) => v | 0); }
+    g.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; g.lineWidth = wid; g.beginPath(); g.moveTo(x, y);
+    let px = x, py = y; for (let k = 0; k < 4; k++) { const a = ang(px, py); px += Math.cos(a) * len / 4; py += Math.sin(a) * len / 4; g.lineTo(px, py); } g.stroke();
+    if (wid > 3) { g.globalAlpha = 0.22; g.strokeStyle = `rgb(${Math.min(255, c[0] + 70)},${Math.min(255, c[1] + 70)},${Math.min(255, c[2] + 60)})`; g.lineWidth = wid * 0.25; g.stroke(); g.globalAlpha = 1; }
+  };
+  for (let i = 0; i < 7000; i++) rope(r(0, W), r(0, H), r(60, 96), r(9, 13), 0.16);
+  for (let i = 0; i < 24000; i++) rope(r(0, W), r(0, H), r(30, 48), r(4.5, 6.5), 0.15);
+  g.globalAlpha = 0.62; for (let i = 0; i < 4200; i++) rope(r(0, W), r(0, H), r(40, 80), r(2.6, 4.6), 0, 'cream'); g.globalAlpha = 1;
+  for (let i = 0; i < 42000; i++) { const p = R() < 0.7 ? T.spot(0.25) : [r(0, W), r(0, H)]; rope(p[0], p[1], r(10, 17), r(2.2, 3.2), 0.12); }
+  for (let i = 0; i < 90000; i++) { const p = T.spot(0.55), c = T.col(p[0], p[1], 0.07); g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; g.fillRect((p[0] / 3 | 0) * 3, (p[1] / 3 | 0) * 3, 3, 3); }
+}
+const PAL = {
+  knife: { ground: ['#2c3d37', '#34463c', '#263430', '#3d4a3a', '#22302e', '#41503f'], dirt: ['#5c4a36', '#6b553c', '#4a3c2e'], path: '#4f4636', path2: '#665843', tuft: ['#4a6048', '#56704f', '#3a5040'],
+    blood: ['#8a1c18', '#6b120f', '#a82a1e'], zskin: ['#93a37c', '#b0a987', '#7f9282'], zcloth: ['#4c4a44', '#5a4a40', '#3f4a50', '#5c5548'], zdark: '#2a1c1a', zdead: '#5d6452', boss: '#b8755a', bone: '#e0d6b8',
+    wood: ['#4a301c', '#8a5c34', '#b98248'], steel: ['#4c5560', '#6e7a86', '#a9b4be'], stone: ['#6c6a66', '#86827a', '#57544f'], gun: '#1c1e22', turret: '#c8742c', boot: '#2a211a', skin: '#e8b98c', hair: '#3a2416',
+    surv: [['#d85a3a', '#9c3a26'], ['#3f86c8', '#2a5a8e'], ['#e0b040', '#a67a22']], dark: 'rgba(12,26,30,0.76)', dark2: 'rgba(6,12,14,0.5)', glow: '255,140,50', lamp: '255,220,160', flame: ['#fff2c0', '#ffb040', '#e2581c'], warn: '#ff4a32', tracer: '#ffe6a0', eye: '#ffd24a' },
+  swirl: { ground: ['#2f6a30', '#3d8038', '#275a2c', '#4f9440', '#1f4c2a', '#5ea348'], dirt: ['#a8905c', '#8c7848', '#bba56c'], path: '#a89468', path2: '#cbb98a', tuft: ['#6cb04c', '#86c45a', '#4a9040'],
+    blood: ['#b01c2c', '#8a1222', '#d0303c'], zskin: ['#a9c8a0', '#c8cc9a', '#8fb4a8'], zcloth: ['#3a3f78', '#5a4a6a', '#2f4a66', '#6a5a48'], zdark: '#1a1638', zdead: '#5c6a70', boss: '#d88a5a', bone: '#f0e6c0',
+    wood: ['#5a3a20', '#a06a36', '#d8a058'], steel: ['#4a5478', '#7684a8', '#b8c4dc'], stone: ['#7a7a90', '#9a98a8', '#5c5c74'], gun: '#16162a', turret: '#e08a2c', boot: '#2a2030', skin: '#f0c090', hair: '#40281a',
+    surv: [['#e0503a', '#a03226'], ['#3a90e0', '#2660a4'], ['#f0c040', '#b48a20']], dark: 'rgba(26,28,92,0.7)', dark2: 'rgba(16,16,60,0.45)', glow: '255,170,60', lamp: '255,236,170', flame: ['#fff6c8', '#ffc040', '#f06a1c'], warn: '#ff5a3a', tracer: '#fff0a8', eye: '#ffe060' },
+};
+const LIST = [];
+scenes().forEach((sc, i) => { LIST.push({ id: 'a' + (i + 1), look: 'knife', sc, seed: 11 + i }); });
+scenes().forEach((sc, i) => { LIST.push({ id: 'b' + (i + 1), look: 'swirl', sc, seed: 31 + i }); });
+const INFO = { knife: ['A. Palette knife', 'Thick, flat dabs of oil paint laid mostly upright; every dab has a lit ridge and a shadow side. Teal-black night, firelight in hot orange. Figures are built from smaller, livelier dabs so they stand out of the calm background.'],
+  swirl: ['B. Swirling night', 'Long ropes of paint curl round every light source; the dark is violet-blue streaked with cream, never black. Greens stay lush. Walls, guns and the dead are finished in small crisp dabs, like fine pixel work under the brushwork.'] };
+const only = new URLSearchParams(location.search).get('only'), out = document.getElementById('out'); let last = '';
+window.done = false;
+(async () => {
+  for (const it of LIST) {
+    if (only && only !== it.id) continue;
+    if (last !== it.look) { last = it.look; const h = document.createElement('h2'); h.textContent = INFO[it.look][0]; const p = document.createElement('p'); p.textContent = INFO[it.look][1]; out.append(h, p); }
+    const f = document.createElement('figure'), c = mk(); c.id = it.id; const cap = document.createElement('figcaption'); cap.innerHTML = '<b>' + it.id.toUpperCase() + ' · ' + it.sc.name + '</b>'; f.append(c, cap); out.append(f);
+    await new Promise((r) => setTimeout(r, 10));
+    const data = drawRef(it.sc, PAL[it.look], it.seed);
+    (it.look === 'knife' ? paintKnife : paintSwirl)(c, data, it.seed);
+  }
+  window.done = true;
+})();
+</script></body></html>

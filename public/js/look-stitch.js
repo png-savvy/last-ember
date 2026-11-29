@@ -18,7 +18,7 @@
     const hex = ((R.int && R.int.ZLOOK && (R.int.ZLOOK[type] || R.int.ZLOOK.walker)) || {}).body || '#5d7a4a', n = parseInt(hex.slice(1), 16);
     const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn || 1e-6;
     const h = Math.round((((mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60) + 360) % 360);
-    return (SK[type] = [`hsl(${h},48%,24%)`, `hsl(${h},42%,38%)`]);
+    return (SK[type] = [`hsl(${h},60%,26%)`, `hsl(${h},55%,41%)`]);      // bright floss: deep and mid shade of the same hue
   }
   function drawCloth(g) {
     g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
@@ -58,7 +58,7 @@
         d.fillRect(Math.floor((x + Math.cos(a) * dist) / ST) * ST, Math.floor((y + Math.sin(a) * dist) / ST) * ST, ST, ST);
       }
     },
-    dark: '16,20,56', darkK: 0.86, eye: '#ffe26a', filter: 'saturate(1.5) contrast(1.08)', filterGround: true, corpse: '#4a3a3a',
+    dark: '16,20,56', darkK: 0.86, eye: '#ffe26a', filter: 'saturate(1.6) contrast(1.1)', filterGround: true, corpse: '#4a3a3a',
     hudFont: '"Courier New", Courier, monospace', titleFont: '700 PXpx "Courier New", Courier, monospace',
     blood: ['#c2182b', '#a81424', '#d42034', '#b01628', '#98101e', '#cc1c30'], bile: ['#6f7a1e', '#606a18', '#7d8826', '#565e14'],
     overlay(R_) { const cv = mk(W, H); drawCloth(cv.getContext('2d')); R_.clothCtx = cv.getContext('2d'); return cv; },

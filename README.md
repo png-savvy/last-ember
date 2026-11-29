@@ -3,6 +3,55 @@
 Couch co-op zombie defense. The game runs on the server; **any device** that opens the URL gets the main menu
 and can play. A shared TV / PC screen is optional.
 
+## Hosting (homelab, Docker, the internet)
+
+`npm start` is still the simple way to play at home: one game, everyone on your Wi-Fi.
+
+To host it for other people, run the **gateway**. One address then serves many separate sessions:
+
+- A visitor presses **Start a new session** and gets a **5-letter code** (also in the join link and QR code on the big
+  screen). Anyone with the code joins that game; nobody else can see it, slow it down or crash it.
+- An empty session is saved and stopped after 20 minutes. Its code keeps working for 30 days: the next visit wakes it
+  up with its saved run. A session nobody saved a run in leaves nothing behind (its code stops existing).
+- `/lobby` always shows the start / join page (and a "Leave this session" button).
+
+```bash
+docker compose up -d --build
+```
+
+Then open `http://<your server>:4500`. Without Docker: `npm run serve`.
+
+Settings (environment variables, see `docker-compose.yml`):
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PUBLIC_URL` | from the request | The address players use, e.g. `https://ember.example.com`. Set it when you publish. |
+| `TRUST_PROXY` | off | Set to `1` only behind a reverse proxy or tunnel (uses its `X-Forwarded-For` / `-Proto`). |
+| `CREATE_KEY` | none | If set, starting a session needs this password. Joining only needs the code. |
+| `CODE_LEN` | 5 | Letters in a session code (4 to 10). |
+| `MAX_ROOMS` | 6 | Sessions running at once (about 60 MB each). |
+| `MAX_PLAYERS` | 8 | Survivors per session. |
+| `ROOM_IDLE_MIN` / `ROOM_KEEP_DAYS` | 20 / 30 | When an empty session stops, and how long its code and saves are kept. |
+
+Publishing to the internet:
+
+- **Cloudflare Tunnel** (recommended, nothing opened on your router): the steps are written out at the bottom of
+  `docker-compose.yml`. In short: create a tunnel, point a hostname at `http://last-ember:4500`, put the token in
+  `.env`, set `PUBLIC_URL` and `TRUST_PROXY=1`, remove the `ports:` lines, uncomment the `cloudflared` service.
+  `TRUST_PROXY=1` matters: without it every visitor looks like one address and the limits hit everyone at once
+  (the gateway prints a warning when it sees this). With it, the port must NOT be reachable any other way.
+- Or put it behind something else that gives HTTPS and forwards WebSockets (Caddy, Traefik, Nginx Proxy Manager, a Cloudflare
+  Tunnel), set `PUBLIC_URL` and `TRUST_PROXY=1`, and bind the port to `127.0.0.1` in the compose file.
+  Caddy needs only: `ember.example.com { reverse_proxy 127.0.0.1:4500 }`.
+- Set `CREATE_KEY` unless you want any visitor to be able to start sessions on your machine.
+- The container runs as a non-root user with a read-only filesystem, no extra privileges and memory / process limits;
+  everything it writes is in the `last-ember-data` volume.
+- Wrong codes are counted per address: 30 in ten minutes and that address is refused every code for the rest of the
+  window. A patient attacker with many addresses could still stumble on a live code eventually; all that gets them is
+  a seat in a stranger's game.
+- What protects a session is its code. Inside a session everyone is trusted (any player can pause, quit the run or
+  use the lobby terminal), so share codes with people you would hand a controller to.
+
 ## Fortress mode
 
 Pick **Fortress** next to the difficulty in the lobby (big screen or the host's phone; terminal: `fortress on`).
@@ -25,7 +74,8 @@ Pick **Fortress** next to the difficulty in the lobby (big screen or the host's 
 - **Cash drops:** 23% of every bounty is left on the ground instead of paid on the kill. Ordinary zombies drop a bundle
   about one kill in eight; mini-bosses and bosses always do. Walk over it to take it. It blinks and rots after 30 s of
   night, survives the day, and is gone when the next night starts.
-- **Sidearm:** half the fire rate, double the damage (30 a shot, 6-round magazine): the same damage per second.
+- **Sidearm:** half the old fire rate at 26 a shot (6-round magazine), about 13% less damage per second than before: it
+  never runs dry, so it is kept a little under the guns you pay to feed.
 - **Turrets are a big purchase:** about 1.6x the price (Gun Turret $800, Pistol Turret $400 ... Arc Turret $3,840, Mortar
   $2,500, Tesla $1,800, Napalm $2,200, Gravity Well $2,800), with 1.5x the health and roughly 20% more damage each.
   The four giant weapons keep their prices.
@@ -161,6 +211,8 @@ Each device has its own settings: **Graphics** button on the big screen (waiting
 - **Classic**: the painted look.
 - **Charcoal and ember**: a charcoal drawing where only fire, muzzle flash and blood keep their colour.
 - **Woodcut print**: black ink cut with bone-white lines; light is rays carved out of the dark; red only for blood and eyes.
+- **Palette knife**: thick oil paint laid on with a knife. Upright dabs with a lit ridge, a teal night made of dabs, the fire in hot orange.
+- **Swirling night**: ropes of paint that curl round the campfire; the dark is violet streaked with cream and drifts along the same current; lush green where it is lit.
 - **Stained glass**: a cathedral window of leaded panes in jewel colours; the campfire is a gold sun; damage cracks the glass.
 - **Cross-stitch sampler**: the whole game embroidered on linen, one X of thread per stitch; every kill leaves a loose red thread on the cloth.
 - **Shadow puppet theatre**: a lamp behind a cloth screen; everything is a black cut-out with punched holes, and shadows far from the lamp grow huge and soft.

@@ -41,7 +41,7 @@ function income(fort, camps) {
   for (let i = 0; i < camps; i++) put(s, 'camp', 28 + i, 11);
   s.night = 5; s.phase = 'night'; s.queue = []; s.cash = [];
   const m0 = p.money; let drops = 0;
-  for (let i = 0; i < 300; i++) { const z = s.spawnZombie('walker', 1500, 520); s.killZombie(z); }
+  for (let i = 0; i < 4000; i++) { const z = s.spawnZombie('walker', 1500, 520); s.killZombie(z); s.zombies.length = 0; if (s.cash.length > 50) { for (const c of s.cash) drops += c.v; s.cash.length = 0; } }   // many kills: cash drops are chance
   for (const c of s.cash) drops += c.v;
   for (const st of s.structs) if (st.id === 'camp') s.payCamp(st);
   return p.money - m0 + drops;

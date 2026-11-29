@@ -4,8 +4,9 @@
   "main": "index.js",
   "scripts": {
     "check": "node test/quiet.js",
-    "test": "node test/bot.js && node test/server-smoke.js && node test/autosave.js && node test/guns.js && node test/fortress.js",
+    "test": "node test/bot.js && node test/server-smoke.js && node test/autosave.js && node test/guns.js && node test/fortress.js && node test/gateway.js",
     "start": "node run.js",
+    "serve": "node gateway.js",
     "balance": "node test/earnings.js",
     "turrets": "node test/turrets.js"
   },

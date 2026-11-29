@@ -63,11 +63,13 @@
   const STYLES = [
     { id: 'classic', name: 'Classic', blurb: 'The painted look: moonlit grass, warm firelight, full colour.' },
     { id: 'charcoal', name: 'Charcoal and ember', blurb: 'A charcoal drawing. Only fire, muzzle flash and blood have colour.', sound: { music: 'drone', guns: 'real' } },
-    { id: 'woodcut', name: 'Woodcut print', blurb: 'Black ink cut with bone-white lines. Light is carved rays; red for blood and eyes.', sound: { music: 'cathedral', guns: 'western' } },
+    { id: 'woodcut', more: true, name: 'Woodcut print', blurb: 'Black ink cut with bone-white lines. Light is carved rays; red for blood and eyes.', sound: { music: 'cathedral', guns: 'western' } },
     { id: 'glass', name: 'Stained glass', blurb: 'A cathedral window: leaded panes in jewel colours, the campfire a gold sun. Damage cracks the glass.', sound: { music: 'requiem', guns: 'heavy' } },
-    { id: 'watercolour', name: 'Bleeding watercolour', blurb: 'Pale washes and pencil on rough paper. Night is a white fog; blood is the one strong pigment.', sound: { music: 'strings', guns: 'suppressed' } },
+    { id: 'watercolour', more: true, name: 'Bleeding watercolour', blurb: 'Pale washes and pencil on rough paper. Night is a white fog; blood is the one strong pigment.', sound: { music: 'strings', guns: 'suppressed' } },
     { id: 'puppet', name: 'Shadow puppet theatre', blurb: 'A lamp behind a cloth screen. Everything is a black cut-out; far from the lamp the shadows grow huge and soft.', sound: { music: 'ritual', guns: 'real' } },
     { id: 'kid', name: 'A child drew this', blurb: 'Wax crayon on lined paper, drawn by the youngest survivor. The drawings get darker as the nights go on.', sound: { music: 'musicbox', guns: 'cartoon' } },
+    { id: 'knife', name: 'Palette knife', blurb: 'Thick oil paint laid on with a knife: upright dabs with a lit ridge, a teal night, the fire in hot orange.', sound: { music: 'strings', guns: 'heavy' } },
+    { id: 'swirl', name: 'Swirling night', blurb: 'Ropes of paint that curl round the campfire. The dark is violet streaked with cream, and it moves.', sound: { music: 'requiem', guns: 'real' } },
     { id: 'stitch', name: 'Cross-stitch sampler', blurb: 'The whole game embroidered on linen, one X of thread at a time. Every kill leaves a loose red thread on the cloth.', sound: { music: 'musicbox', guns: 'cap' } },
   ];
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -290,6 +292,15 @@
         this.canvas.parentNode.insertBefore(cv, this.light);
         this.lastTf = '';
       }
+      // ... or one above the darkness (painted looks: the strokes the night is made of), which the look redraws itself
+      if (this.lkTop) { this.lkTop.remove(); this.lkTop = null; }
+      if (this.lk && this.lk.top) {
+        const cv = this.lkTop = this.lk.top(this);
+        cv.classList.add('rlayer');
+        Object.assign(cv.style, { position: 'fixed', left: '0px', top: '0px', transformOrigin: '0 0', pointerEvents: 'none', width: W + 'px', height: H + 'px' });
+        this.canvas.parentNode.insertBefore(cv, this.fx);
+        this.lastTf = '';
+      }
     }
     paintGroundCharcoal() {
       const g = this.ground.getContext('2d');
@@ -345,12 +356,13 @@
         this.ground.style.transform = tf; this.decals.style.transform = tf; this.light.style.transform = tf;
         if (this.paper) this.paper.style.transform = tf;
         if (this.lkLayer) this.lkLayer.style.transform = tf;
+        if (this.lkTop) this.lkTop.style.transform = tf;
       }
       // the page "boils": the stroke sheet shifts a few times a second, like redrawn animation frames
       if (this.paper && this.style === 'charcoal') { const bj = Math.floor(this.time * 6); if (bj !== this.boilJ) { this.boilJ = bj; this.paper.style.transform = this.lastTf + ` translate(${(bj * 37) % 23 - 11}px,${(bj * 53) % 19 - 9}px)`; } }
       if ((this.visT = (this.visT || 0) + 1) % 20 === 1) {
         const disp = root.getComputedStyle ? root.getComputedStyle(this.canvas).display : '';
-        for (const el of [this.ground, this.decals, this.light, this.fx, this.paper, this.lkLayer]) if (el && el.style.display !== disp) el.style.display = disp;
+        for (const el of [this.ground, this.decals, this.light, this.fx, this.paper, this.lkLayer, this.lkTop]) if (el && el.style.display !== disp) el.style.display = disp;
       }
     }
     // The ground becomes a fixed image: fast to draw and it cannot be wiped by the browser.
@@ -876,6 +888,7 @@
     }
 
     handle(e, sim) {
+      (this.frameEv || (this.frameEv = {}))[e.type] = 1;
       if (this.lk && this.lk.event) this.lk.event(this, e, sim);
       switch (e.type) {
         case 'shot': {

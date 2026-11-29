@@ -1,3 +1,5 @@
 logs/
 saves/
 node_modules/
+data/
+.env

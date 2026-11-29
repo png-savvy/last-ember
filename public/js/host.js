@@ -865,7 +865,8 @@
     kbInput(now);
     // log long frames (over 80 ms) so freezes can be traced: when, how long, and what was on screen
     // [page second, stall ms, of which our own drawing code took ms (the rest is the browser), zombies, builds]
-    if (rawMs > 80 && !document.hidden) { (R.slowLog || (R.slowLog = [])).push([Math.round(now / 1000), rawMs, Math.round(R.lastJs || 0), mirror.zombies.length, mirror.structs.length]); if (R.slowLog.length > 12) R.slowLog.shift(); }
+    if (rawMs > 80 && !document.hidden) { (R.slowLog || (R.slowLog = [])).push([Math.round(now / 1000), rawMs, Math.round(R.lastJs || 0), mirror.zombies.length, mirror.structs.length, R.style, mirror.phase, Object.keys(R.frameEv || {}).join(',').slice(0, 120)]); if (R.slowLog.length > 12) R.slowLog.shift(); }
+    R.frameEv = null;   // (what happened in a slow frame: look, phase and the events it handled, for the diagnostics log)
     mirror.step(dt, now / 1000);
     let view = mirror;
     if (rmirror) {

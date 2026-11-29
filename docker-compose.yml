@@ -1,0 +1,51 @@
+# Last Ember on a homelab:   docker compose up -d --build   then open http://<this machine>:4500
+services:
+  last-ember:
+    build: .
+    image: last-ember:latest
+    container_name: last-ember
+    restart: unless-stopped
+    ports:
+      - "4500:4500"            # behind a reverse proxy on the same host, use "127.0.0.1:4500:4500"
+    environment:
+      # The address players use. Needed for correct join links / QR codes when you publish it:
+      # PUBLIC_URL: "https://ember.example.com"
+      # Set to 1 ONLY when a reverse proxy or tunnel is in front (it then trusts X-Forwarded-For / -Proto):
+      # TRUST_PROXY: "1"
+      # If set, starting a session needs this password (joining only ever needs the session code):
+      # CREATE_KEY: "choose-something-long"
+      MAX_ROOMS: "6"           # sessions running at once (each is a ~60 MB process)
+      MAX_PLAYERS: "8"         # survivors per session
+      ROOM_IDLE_MIN: "20"      # an empty session is saved and stopped after this many minutes
+      ROOM_KEEP_DAYS: "30"     # its code and saves stay usable this long
+    volumes:
+      - last-ember-data:/data
+    # the game needs nothing from the host: no extra privileges, a read-only image, bounded memory and processes
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    cpus: "2.0"
+    pids_limit: 200
+
+  # Publishing through a Cloudflare Tunnel (no port opened on your router, HTTPS done by Cloudflare):
+  #  1. Cloudflare dashboard > Zero Trust > Networks > Tunnels > create a tunnel, copy its token.
+  #  2. Add a public hostname to the tunnel:  ember.example.com  ->  http://last-ember:4500
+  #  3. Put the token in a file named .env next to this one:   TUNNEL_TOKEN=...
+  #  4. Above: set PUBLIC_URL to https://ember.example.com and TRUST_PROXY to "1", and DELETE the "ports:" lines, so
+  #     the only way in is the tunnel (otherwise anyone on your network can forge the visitor address).
+  #  5. Uncomment this service, then:  docker compose up -d --build
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   restart: unless-stopped
+  #   command: tunnel --no-autoupdate run
+  #   environment:
+  #     TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+  #   depends_on:
+  #     - last-ember
+volumes:
+  last-ember-data:

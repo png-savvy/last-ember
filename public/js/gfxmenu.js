@@ -22,7 +22,9 @@
       el.appendChild(head);
       el.appendChild(mk('h3', '', 'LOOK'));
       const cards = mk('div', 'gfx-cards');
-      for (const o of RC.STYLES) {
+      // looks marked `more` sit behind "View more" (still shown when one of them is the look in use)
+      const extra = RC.STYLES.filter((o) => o.more), open = !!el._more || extra.some((o) => o.id === styleNow());
+      for (const o of RC.STYLES.filter((q) => !q.more).concat(open ? extra : [])) {
         const b = mk('button', 'gfx-card' + (o.id === styleNow() ? ' on' : ''));
         const img = mk('img'); img.src = '/img/look-' + o.id + '.jpg'; img.alt = ''; img.loading = 'lazy'; b.appendChild(img);
         b.appendChild(mk('b', '', o.name)); b.appendChild(mk('p', '', o.blurb)); b.appendChild(mk('small', '', get('le_looksound') === '0' ? 'Sound: unchanged' : soundName(o)));
@@ -30,6 +32,8 @@
         cards.appendChild(b);
       }
       el.appendChild(cards);
+      if (extra.length) { const mb = mk('button', 'btn', el._more ? 'Show fewer' : open ? 'Show fewer' : 'View more (' + extra.length + ' more looks)'); mb.style.cssText = 'margin-top:10px;align-self:flex-start';
+        mb.onclick = () => { el._more = !open; if (open && extra.some((o) => o.id === styleNow())) el._more = true; draw(); }; if (!(open && extra.some((o) => o.id === styleNow()))) el.appendChild(mb); }
       el.appendChild(mk('h3', '', 'OPTIONS'));
       const row = (title, sub, opts, cur, pick) => {
         const r = mk('div', 'gfx-row'), l = mk('div'); l.appendChild(mk('b', '', title)); l.appendChild(mk('span', '', sub)); r.appendChild(l);
