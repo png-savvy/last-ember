@@ -233,7 +233,7 @@ Audio button (big screen) or the gear menu (phone): volumes, plus a choice of **
 punch, Cinematic heavy, Retro 8-bit, Suppressed, Sci-fi laser, Old West, Cartoon, Cap gun) and **music** (Dark synth,
 Dread drone, War drums, Horror strings, Chiptune, Synthwave, Creepy music box, Industrial, Dark choir, Requiem, Ritual,
 Cathedral, Abyss, Funeral march). Choices are
-kept per device. The **sound test page** (`/sounds`, linked from the start page and the Audio panel) plays every gun
+kept per device. The **sound test page** (`/sounds`, no longer linked from the lobby: type the address) plays every gun
 one shot at a time and every soundtrack's day, night and boss music without changing your choice.
 
 ## Saving
