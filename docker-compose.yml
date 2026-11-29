@@ -11,6 +11,7 @@ services:
       # These three come from a file named .env next to this one (see .env.example), so this file never needs editing:
       PUBLIC_URL: "${PUBLIC_URL:-}"      # the address players use, e.g. https://ember.example.com (join links, QR codes)
       TRUST_PROXY: "${TRUST_PROXY:-}"    # 1 ONLY when a tunnel / reverse proxy is the sole way in
+      BASE_PATH: "${BASE_PATH:-}"        # e.g. /last-ember when it is one game on a shared site (games.example.com/last-ember)
       CREATE_KEY: "${CREATE_KEY:-}"      # if set, starting a session needs this password (joining only needs the code)
       MAX_ROOMS: "6"           # sessions running at once (each is a ~60 MB process)
       MAX_PLAYERS: "8"         # survivors per session

@@ -418,7 +418,7 @@
   }
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    ws = new WebSocket(`${proto}://${location.host}/ws?role=pad&id=${id}`);
+    ws = new WebSocket(`${proto}://${location.host}${window.LE_BASE || ''}/ws?role=pad&id=${id}`);
     ws.onopen = () => { open = true; if (joined) hello(); refresh(); };
     ws.onclose = () => { open = false; hostUp = false; refresh(); setTimeout(connect, 800); };
     ws.onerror = () => {};

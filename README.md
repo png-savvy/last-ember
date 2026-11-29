@@ -33,6 +33,10 @@ Settings (environment variables, see `docker-compose.yml`):
 | `MAX_PLAYERS` | 8 | Survivors per session. |
 | `ROOM_IDLE_MIN` / `ROOM_KEEP_DAYS` | 20 / 30 | When an empty session stops, and how long its code and saves are kept. |
 
+One game among several on a shared site (`games.example.com/last-ember/`): set `BASE_PATH=/last-ember` and
+`PUBLIC_URL=https://games.example.com`. `deploy/games-hub/` is a ready-made front page for such a site: a small Caddy
+server that shows the folders in `site/` (a static game is just a folder there) and passes `/last-ember` to this game.
+
 Publishing to the internet:
 
 - **Cloudflare Tunnel** (recommended, nothing opened on your router): the steps are written out at the bottom of

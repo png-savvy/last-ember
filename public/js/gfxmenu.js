@@ -26,7 +26,7 @@
       const extra = RC.STYLES.filter((o) => o.more), open = !!el._more || extra.some((o) => o.id === styleNow());
       for (const o of RC.STYLES.filter((q) => !q.more).concat(open ? extra : [])) {
         const b = mk('button', 'gfx-card' + (o.id === styleNow() ? ' on' : ''));
-        const img = mk('img'); img.src = '/img/look-' + o.id + '.jpg'; img.alt = ''; img.loading = 'lazy'; b.appendChild(img);
+        const img = mk('img'); img.src = (window.LE_BASE || '') + '/img/look-' + o.id + '.jpg'; img.alt = ''; img.loading = 'lazy'; b.appendChild(img);
         b.appendChild(mk('b', '', o.name)); b.appendChild(mk('p', '', o.blurb)); b.appendChild(mk('small', '', get('le_looksound') === '0' ? 'Sound: unchanged' : soundName(o)));
         b.onclick = () => { if (AF && AF.init) AF.init(); const R = getR(); if (R) R.setStyle(o.id); else { set('le_style', o.id); RC.setTheme(o.id, true); } draw(); };
         cards.appendChild(b);

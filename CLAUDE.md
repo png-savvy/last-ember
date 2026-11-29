@@ -120,7 +120,11 @@ code-guess budgets, same-origin check on `/new` and `/ws`, optional `CREATE_KEY`
 when `LE_ROOM` is set (flood drop, save pruning, save-on-SIGTERM, no LAN addresses in `/info`); `npm start` is the
 unchanged single LAN game. Known gap, accepted: inside a session everyone is trusted (screen = host, player ids can
 be taken over). `test/gateway.js` covers codes, isolation, limits and the old crash. Docker itself is not installed on
-the dev machine: the image has never been built here. Security review notes: a cookie is a code guess too (every
+the dev machine: the image has never been built here. `BASE_PATH=/last-ember` puts the game in a folder of a
+shared site: the gateway strips the prefix inbound and re-adds it to redirects, the cookie path, landing links and (by
+rewriting `src|href|action="/` and injecting `window.LE_BASE`) the proxied pages; page scripts must build any absolute
+URL as `(window.LE_BASE || '') + '/...'`. `TEST_BASE=/last-ember node test/gateway.js` runs the checks in a folder.
+`deploy/games-hub/` is the owner's games-site front (Caddy; never run here). Security review notes: a cookie is a code guess too (every
 miss is budgeted, a locked address is refused right codes as well); landing pages must not send
 `Referrer-Policy: no-referrer` (browsers then post `Origin: null` and `/new` refuses it); proxied HTML gets a CSP
 limited to its own host; `TRUST_PROXY=1` only when the tunnel is the sole way in.

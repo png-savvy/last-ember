@@ -47,7 +47,7 @@
   }
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    ws = new WebSocket(`${proto}://${location.host}/ws?id=${sid}`);
+    ws = new WebSocket(`${proto}://${location.host}${window.LE_BASE || ''}/ws?id=${sid}`);   // LE_BASE: set by the gateway when the game lives in a folder of a shared site
     ws.onopen = () => {
       open = true;
       send({ t: 'screen' });
@@ -898,7 +898,7 @@
   }
 
   window.addEventListener('resize', () => R.resize());
-  fetch('/info').then((r) => r.json()).then((info) => {
+  fetch((window.LE_BASE || '') + '/info').then((r) => r.json()).then((info) => {
     const short = info.joinUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
     $('url').textContent = short;
     R.joinText = short;

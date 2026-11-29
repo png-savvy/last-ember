@@ -5,7 +5,7 @@
 // so one session can never see, slow down or crash another. The session is remembered in a cookie, which lets every
 // page and script of the game stay exactly as it is.
 //   PORT (4500)  DATA_DIR (./data)  PUBLIC_URL (https://ember.example.com; else taken from the request)
-//   CODE_LEN (5, 4 to 10)  MAX_ROOMS (6)  MAX_PLAYERS (8 per session)  ROOM_IDLE_MIN (20: an empty session is saved and stopped)
+//   BASE_PATH (/last-ember: serve under that folder of a shared site)  CODE_LEN (5, 4 to 10)  MAX_ROOMS (6)  MAX_PLAYERS (8 per session)  ROOM_IDLE_MIN (20: an empty session is saved and stopped)
 //   ROOM_KEEP_DAYS (30: a stopped session's code and saves are kept this long)  CREATE_KEY (if set, needed to START a
 //   session; joining only ever needs the code)  TRUST_PROXY=1 (behind a reverse proxy / tunnel: read X-Forwarded-*)
 'use strict';
@@ -19,6 +19,9 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, ''), CREATE_KE
 const CODE_LEN = Math.min(10, Math.max(4, int(process.env.CODE_LEN, 5)));           // owner's choice: short codes, easy to read out
 const MAX_SOCKS = 24, MAX_SOCKS_IP = 16, ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CODE_RE = new RegExp('^[A-HJ-NP-Z2-9]{' + CODE_LEN + '}$');
 const PAGES = new Set(['', 'screen', 'pad', 'play']);
+// BASE_PATH=/last-ember serves the whole thing under that folder of a shared site (games.example.com/last-ember/):
+// the prefix is taken off on the way in and put back on every link, redirect, cookie and page on the way out.
+const BASE = /^\/[a-z0-9][a-z0-9-]{0,40}$/.test(process.env.BASE_PATH || '') ? process.env.BASE_PATH : '';
 const rooms = new Map();               // code -> { code, child, port, ready, socks, idleAt }
 let nextPort = 4600;
 fs.mkdirSync(ROOMS_DIR, { recursive: true });
@@ -28,7 +31,7 @@ const ipOf = (req) => { const f = TRUST_PROXY && (req.headers['cf-connecting-ip'
 const httpsOf = (req) => (TRUST_PROXY && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') || /^https:/.test(PUBLIC_URL);
 const baseOf = (req) => PUBLIC_URL || ((httpsOf(req) ? 'https' : 'http') + '://' + String(req.headers.host || 'localhost:' + PORT).replace(/[^\w.\-:\[\]]/g, ''));
 const cookieRoom = (req) => { const m = /(?:^|;\s*)le_room=([A-Z2-9]{4,10})(?:;|$)/.exec(String(req.headers.cookie || '')); return m && CODE_RE.test(m[1]) ? m[1] : ''; };
-const setCookie = (req, code) => 'le_room=' + code + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + (code ? 2592000 : 0) + (httpsOf(req) ? '; Secure' : '');
+const setCookie = (req, code) => 'le_room=' + code + '; Path=' + (BASE || '/') + '; HttpOnly; SameSite=Lax; Max-Age=' + (code ? 2592000 : 0) + (httpsOf(req) ? '; Secure' : '');
 // simple per-address budgets: what an address may do in a window
 const budgets = { create: new Map(), guess: new Map() };
 const over = (kind, ip, max, windowMs) => { const b = budgets[kind].get(ip); return !!b && Date.now() - b.t <= windowMs && b.n >= max; };
@@ -50,7 +53,7 @@ function openRoom(code, base, attempt) {
   fs.mkdirSync(dir, { recursive: true });
   const child = fork(path.join(__dirname, 'server.js'), [], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     env: Object.assign({}, process.env, { PORT: String(port), HOST: '127.0.0.1', LIVE: '0', LE_ROOM: code, SAVE_DIR: path.join(dir, 'saves'), LOG_DIR: path.join(dir, 'logs'),
-      PUBLIC_URL: base + '/j/' + code, MAX_PLAYERS: String(MAX_PLAYERS), MAX_CONNS: String(MAX_SOCKS), CREATE_KEY: '' }) });
+      PUBLIC_URL: base + BASE + '/j/' + code, MAX_PLAYERS: String(MAX_PLAYERS), MAX_CONNS: String(MAX_SOCKS), CREATE_KEY: '' }) });
   const room = { code, child, port, socks: new Set(), idleAt: Date.now(), startedAt: Date.now(), used: false, up: false };
   room.ready = new Promise((resolve, reject) => {
     const timer = setTimeout(() => { reject(new Error('timeout')); try { child.kill('SIGKILL'); } catch (e) { /* gone */ } }, 10000);
@@ -107,17 +110,19 @@ ${here ? '<form method="get" action="/"><h2>YOUR SESSION: ' + cur + '</h2><butto
 <form method="post" action="/new"><h2>START A NEW SESSION</h2>${CREATE_KEY ? '<input name="key" type="password" required placeholder="Host password" style="font-size:16px">' : ''}
 <button name="mode" value="screen">Host on this screen (TV, laptop)</button><button class="s" name="mode" value="pad">Host from this phone</button>
 <small>You get a ${CODE_LEN}-letter code. Anyone you give it to can join; nobody else can.</small></form></body></html>`;
-  res.writeHead(status || 200, Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, HEAD)); res.end(html);
+  res.writeHead(status || 200, Object.assign({ 'Content-Type': 'text/html; charset=utf-8' }, HEAD)); res.end(html.replace(/\b(action|href)="\//g, '$1="' + BASE + '/'));
 }
-const redirect = (res, to, cookie) => { const h = Object.assign({ Location: to }, HEAD); if (cookie !== undefined) h['Set-Cookie'] = cookie; res.writeHead(303, h); res.end(); };
+const redirect = (res, to, cookie) => { const h = Object.assign({ Location: BASE + to }, HEAD); if (cookie !== undefined) h['Set-Cookie'] = cookie; res.writeHead(303, h); res.end(); };
 const sameSite = (req) => { const o = req.headers.origin; if (!o) return true; try { return new URL(o).host === req.headers.host || (!!PUBLIC_URL && new URL(o).host === new URL(PUBLIC_URL).host); } catch (e) { return false; } };
 const keyOk = (k) => { if (!CREATE_KEY) return true; const a = crypto.createHash('sha256').update(String(k || '')).digest(), b = crypto.createHash('sha256').update(CREATE_KEY).digest(); return crypto.timingSafeEqual(a, b); };
 
 async function handle(req, res) {
   let url; try { url = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); res.end(); return; }
-  const p = url.pathname, ip = ipOf(req);
-  if (!TRUST_PROXY && !warnedProxy && (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'])) { warnedProxy = true; console.warn('WARNING: requests are arriving through a proxy but TRUST_PROXY is not 1: every visitor looks like one address, so limits will hit everyone at once.'); }
+  let p = url.pathname; const ip = ipOf(req);
   if (p === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok ' + rooms.size); return; }
+  if (BASE) { if (p === BASE) return redirect(res, '/'); if (!p.startsWith(BASE + '/')) { res.writeHead(404, HEAD); res.end('Not found'); return; } p = p.slice(BASE.length); }
+  const inner = req.url.slice(BASE.length);
+  if (!TRUST_PROXY && !warnedProxy && (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'])) { warnedProxy = true; console.warn('WARNING: requests are arriving through a proxy but TRUST_PROXY is not 1: every visitor looks like one address, so limits will hit everyone at once.'); }
   if (p === '/lobby') return landing(req, res);
   if (p === '/leave') return redirect(res, '/lobby', setCookie(req, ''));
   if (p === '/join') { const c = String(url.searchParams.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return CODE_RE.test(c) ? redirect(res, '/j/' + c) : landing(req, res, 400, 'A session code is ' + CODE_LEN + ' letters or digits.'); }
@@ -151,13 +156,21 @@ async function handle(req, res) {
     if (PAGES.has(p.replace(/^\/|\/$/g, '')) || p === '/sounds') { if (gone) res.setHeader('Set-Cookie', gone['Set-Cookie']); return landing(req, res); }
     res.writeHead(404, Object.assign({}, HEAD, gone || {})); res.end('Not found'); return;
   }
-  const up = http.request({ host: '127.0.0.1', port: room.port, method: req.method, path: req.url, headers: Object.assign({}, req.headers, { connection: 'close' }) }, (r) => {
+  const up = http.request({ host: '127.0.0.1', port: room.port, method: req.method, path: inner, headers: Object.assign({}, req.headers, { connection: 'close' }) }, (r) => {
     const h = Object.assign({}, r.headers);
     if (/text\/html/.test(String(h['content-type'] || ''))) {       // the game's pages may only talk to this address, and cannot be framed
       const host = String(req.headers.host || '').replace(/[^\w.\-:\[\]]/g, '');
       h['content-security-policy'] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; " +
         "connect-src 'self' ws://" + host + " wss://" + host + "; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
       h['x-frame-options'] = 'DENY';
+    }
+    if (BASE && /text\/html/.test(String(h['content-type'] || ''))) {     // under a folder: point the page's own links back into it
+      const parts = []; r.on('data', (d) => parts.push(d)); r.on('end', () => {
+        const html = Buffer.concat(parts).toString('utf8').replace(/\b(src|href|action)="\/(?!\/)/g, '$1="' + BASE + '/').replace(/<head>/i, '<head><script>window.LE_BASE=' + JSON.stringify(BASE) + '</script>');
+        delete h['content-length']; delete h['transfer-encoding']; h['content-length'] = Buffer.byteLength(html);
+        res.writeHead(r.statusCode, h); res.end(req.method === 'HEAD' ? undefined : html);
+      });
+      return;
     }
     res.writeHead(r.statusCode, h); r.pipe(res);
   });
@@ -171,7 +184,7 @@ server.on('upgrade', (req, sock, head) => {
   const deny = () => { try { sock.destroy(); } catch (e) { /* ignore */ } };
   sock.on('error', () => {});
   let pathOnly = ''; try { pathOnly = new URL(req.url, 'http://x').pathname; } catch (e) { return deny(); }
-  if (pathOnly !== '/ws' || !sameSite(req)) return deny();           // only the game's own pages may open its socket
+  if (pathOnly !== BASE + '/ws' || !sameSite(req)) return deny();           // only the game's own pages may open its socket
   const ip = ipOf(req), code = cookieRoom(req);
   if (!code || guessLocked(ip)) return deny();
   if (!known(code)) { guessMiss(ip); return deny(); }
@@ -181,7 +194,7 @@ server.on('upgrade', (req, sock, head) => {
     const done = () => { if (!room.socks.delete(sock)) return; socksByIp.set(ip, Math.max(0, (socksByIp.get(ip) || 1) - 1)); if (!socksByIp.get(ip)) socksByIp.delete(ip); room.idleAt = Date.now(); try { up.destroy(); } catch (e) { /* ignore */ } try { sock.destroy(); } catch (e) { /* ignore */ } };
     room.socks.add(sock); room.used = true; socksByIp.set(ip, (socksByIp.get(ip) || 0) + 1);
     up.on('connect', () => {
-      let h = req.method + ' ' + req.url + ' HTTP/1.1\r\n';
+      let h = req.method + ' ' + req.url.slice(BASE.length) + ' HTTP/1.1\r\n';
       for (let i = 0; i < req.rawHeaders.length; i += 2) h += req.rawHeaders[i] + ': ' + req.rawHeaders[i + 1] + '\r\n';
       up.write(h + '\r\n'); if (head && head.length) up.write(head);
       up.pipe(sock); sock.pipe(up);

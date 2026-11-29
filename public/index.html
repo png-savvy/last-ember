@@ -16,7 +16,7 @@
   // Touch devices go straight to the player view; desktops to the big-screen view. Both have a main menu.
   try {
     var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-    location.replace(coarse ? '/pad' : '/screen');
+    location.replace((window.LE_BASE || '') + (coarse ? '/pad' : '/screen'));
   } catch (e) { /* show the links below */ }
 </script>
 </head>

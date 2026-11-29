@@ -1,0 +1,11 @@
+# The games site: a small web server (Caddy) that shows ./site and passes /last-ember on to the game.
+# It listens only on 127.0.0.1:8080; the Cloudflare tunnel on this machine is the way in.
+services:
+  games-hub:
+    image: caddy:2-alpine
+    container_name: games-hub
+    restart: unless-stopped
+    network_mode: host          # so it can reach games bound to 127.0.0.1 on this machine
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv:ro

@@ -4,12 +4,13 @@ const { spawn } = require('child_process'), http = require('http'), fs = require
 const WebSocket = require('ws');
 function assert(c, msg) { if (!c) throw new Error('ASSERT: ' + msg); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const B = process.env.TEST_BASE || '';          // TEST_BASE=/last-ember runs every check with the game in a folder
 const PORT = 4577, DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'le-gw-'));
-const req = (p, o) => new Promise((res) => { o = o || {}; const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method: o.method || 'GET', headers: Object.assign({ host: '127.0.0.1:' + PORT }, o.cookie ? { cookie: 'le_room=' + o.cookie } : {}, o.headers || {}) },
-  (q) => { let b = ''; q.on('data', (d) => b += d); q.on('end', () => res({ s: q.statusCode, b, loc: q.headers.location, code: (/le_room=([A-Z2-9]{4,10})/.exec(String(q.headers['set-cookie'] || '')) || [])[1] })); }); r.on('error', (e) => res({ s: 0, b: String(e.code) })); if (o.body) r.write(o.body); r.end(); });
-const ws = (id, o) => new Promise((res) => { o = o || {}; const w = new WebSocket('ws://127.0.0.1:' + PORT + '/ws?id=' + id, { headers: Object.assign({}, o.cookie ? { cookie: 'le_room=' + o.cookie } : {}, o.origin ? { origin: o.origin } : {}) });
+const req = (p, o) => new Promise((res) => { o = o || {}; const r = http.request({ host: '127.0.0.1', port: PORT, path: p === '/healthz' ? p : B + p, method: o.method || 'GET', headers: Object.assign({ host: '127.0.0.1:' + PORT }, o.cookie ? { cookie: 'le_room=' + o.cookie } : {}, o.headers || {}) },
+  (q) => { let b = ''; q.on('data', (d) => b += d); q.on('end', () => res({ s: q.statusCode, b, loc: q.headers.location && B && q.headers.location.startsWith(B) ? q.headers.location.slice(B.length) : q.headers.location, code: (/le_room=([A-Z2-9]{4,10})/.exec(String(q.headers['set-cookie'] || '')) || [])[1] })); }); r.on('error', (e) => res({ s: 0, b: String(e.code) })); if (o.body) r.write(o.body); r.end(); });
+const ws = (id, o) => new Promise((res) => { o = o || {}; const w = new WebSocket('ws://127.0.0.1:' + PORT + B + '/ws?id=' + id, { headers: Object.assign({}, o.cookie ? { cookie: 'le_room=' + o.cookie } : {}, o.origin ? { origin: o.origin } : {}) });
   w.msgs = []; w.on('message', (d) => { try { w.msgs.push(JSON.parse(d)); } catch (e) { /* not json */ } }); w.on('open', () => res(w)); w.on('error', () => res(null)); w.on('unexpected-response', () => res(null)); });
-const start = () => { const g = spawn(process.execPath, [path.join(__dirname, '..', 'gateway.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), DATA_DIR: DATA, MAX_ROOMS: '2', MAX_PLAYERS: '2', PUBLIC_URL: '', TRUST_PROXY: '', CREATE_KEY: '' }), stdio: ['ignore', 'ignore', 'inherit'] }); return g; };
+const start = () => { const g = spawn(process.execPath, [path.join(__dirname, '..', 'gateway.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), DATA_DIR: DATA, BASE_PATH: B, MAX_ROOMS: '2', MAX_PLAYERS: '2', PUBLIC_URL: '', TRUST_PROXY: '', CREATE_KEY: '' }), stdio: ['ignore', 'ignore', 'inherit'] }); return g; };
 const up = async () => { for (let i = 0; i < 60; i++) { if ((await req('/healthz')).s === 200) return; await sleep(100); } throw new Error('gateway did not start'); };
 (async () => {
   let gw = start(); await up();
@@ -29,7 +30,13 @@ const up = async () => { for (let i = 0; i < 60; i++) { if ((await req('/healthz
     assert((await req('/new', { method: 'POST', body: 'mode=screen' })).s === 503, 'no third session when two is the limit');
     const page = await req('/screen', { cookie: a.code }), info = JSON.parse((await req('/info', { cookie: a.code })).b);
     assert(page.s === 200 && /<canvas/.test(page.b) && (await req('/js/sim.js', { cookie: a.code })).s === 200, 'the game is served inside a session');
-    assert(info.joinUrl.endsWith('/j/' + a.code + '/') && info.addresses.length === 0 && info.room === a.code, 'join link carries the code and leaks no addresses: ' + info.joinUrl);
+    assert(info.joinUrl.endsWith(B + '/j/' + a.code + '/') && info.addresses.length === 0 && info.room === a.code, 'join link carries the code and leaks no addresses: ' + info.joinUrl);
+    if (B) {                                  // in a folder: pages point back into it, and nothing answers outside it
+      assert(page.b.includes('src="' + B + '/js/render.js') && page.b.includes('window.LE_BASE="' + B + '"') && !/(src|href)="\/(js|img|screen|sounds)/.test(page.b), 'page links are inside the folder');
+      assert(/action="\/last-ember\/new"/.test(home.b) || home.b.includes('action="' + B + '/new"'), 'landing form posts inside the folder');
+      const out = await new Promise((res) => http.get({ host: '127.0.0.1', port: PORT, path: '/screen', headers: { cookie: 'le_room=' + a.code } }, (q) => { q.resume(); res(q.statusCode); }));
+      assert(out === 404, 'nothing is served outside the folder');
+    }
     // joining by code, and guessing codes
     const j = await req('/j/' + a.code.toLowerCase() + '/'); assert(j.s === 303 && j.code === a.code && j.loc === '/', 'join by code (any case)');
     assert((await req('/j/' + a.code + '/screen')).loc === '/screen' && (await req('/join?code=' + a.code)).loc === '/j/' + a.code, 'join routes');
