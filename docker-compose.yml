@@ -6,14 +6,12 @@ services:
     container_name: last-ember
     restart: unless-stopped
     ports:
-      - "4500:4500"            # behind a reverse proxy on the same host, use "127.0.0.1:4500:4500"
+      - "${EMBER_BIND:-4500}:4500"     # .env: EMBER_BIND=127.0.0.1:4500 when a tunnel / proxy on this host is the way in
     environment:
-      # The address players use. Needed for correct join links / QR codes when you publish it:
-      # PUBLIC_URL: "https://ember.example.com"
-      # Set to 1 ONLY when a reverse proxy or tunnel is in front (it then trusts X-Forwarded-For / -Proto):
-      # TRUST_PROXY: "1"
-      # If set, starting a session needs this password (joining only ever needs the session code):
-      # CREATE_KEY: "choose-something-long"
+      # These three come from a file named .env next to this one (see .env.example), so this file never needs editing:
+      PUBLIC_URL: "${PUBLIC_URL:-}"      # the address players use, e.g. https://ember.example.com (join links, QR codes)
+      TRUST_PROXY: "${TRUST_PROXY:-}"    # 1 ONLY when a tunnel / reverse proxy is the sole way in
+      CREATE_KEY: "${CREATE_KEY:-}"      # if set, starting a session needs this password (joining only needs the code)
       MAX_ROOMS: "6"           # sessions running at once (each is a ~60 MB process)
       MAX_PLAYERS: "8"         # survivors per session
       ROOM_IDLE_MIN: "20"      # an empty session is saved and stopped after this many minutes
