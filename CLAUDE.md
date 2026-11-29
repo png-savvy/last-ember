@@ -124,7 +124,7 @@ the dev machine: the image has never been built here. `BASE_PATH=/last-ember` pu
 shared site: the gateway strips the prefix inbound and re-adds it to redirects, the cookie path, landing links and (by
 rewriting `src|href|action="/` and injecting `window.LE_BASE`) the proxied pages; page scripts must build any absolute
 URL as `(window.LE_BASE || '') + '/...'`. `TEST_BASE=/last-ember node test/gateway.js` runs the checks in a folder.
-`deploy/games-hub/` is the owner's games-site front (Caddy; never run here). Security review notes: a cookie is a code guess too (every
+This repo is only the game: the owner will build his games-site front page separately (he asked for the hub example to be removed). Security review notes: a cookie is a code guess too (every
 miss is budgeted, a locked address is refused right codes as well); landing pages must not send
 `Referrer-Policy: no-referrer` (browsers then post `Origin: null` and `/new` refuses it); proxied HTML gets a CSP
 limited to its own host; `TRUST_PROXY=1` only when the tunnel is the sole way in.
