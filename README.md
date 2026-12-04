@@ -214,6 +214,7 @@ to lay a whole line.
 Each device has its own settings: **Graphics** button on the big screen (waiting room and pause menu), or
 **MENU -> Graphics** on a phone. Pick a look from the picture cards; gore and sharpness are there too.
 - **Classic**: the painted look.
+- A device that has never picked a look starts in **Charcoal and ember**, with that look's music and gun sounds.
 - **Charcoal and ember**: a charcoal drawing where only fire, muzzle flash and blood keep their colour.
 - **Woodcut print**: black ink cut with bone-white lines; light is rays carved out of the dark; red only for blood and eyes.
 - **Palette knife**: thick oil paint laid on with a knife. Upright dabs with a lit ridge, a teal night made of dabs, the fire in hot orange.

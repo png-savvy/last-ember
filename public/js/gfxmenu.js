@@ -7,7 +7,7 @@
   function build(el, getR, onClose) {
     const RC = root.Renderer, AF = root.AudioFX;
     const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-    const styleNow = () => { const v = get('le_style'); return RC.STYLES.some((o) => o.id === v) ? v : 'classic'; };
+    const styleNow = () => { const v = get('le_style'); return RC.STYLES.some((o) => o.id === v) ? v : (RC.DEFAULT_STYLE || 'classic'); };
     const goreNow = () => { const g = get('le_gore'); return g === null || g === '' ? 2 : +g; };
     const soundName = (o) => {
       if (!o.sound || !AF) return 'Sound: your own choice';

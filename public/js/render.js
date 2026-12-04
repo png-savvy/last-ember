@@ -89,7 +89,13 @@
       if (own) { AF.setMusicStyle(own.music); AF.setGunStyle(own.guns); lsSet('le_snd_own', ''); }
     }
   }
-  { const st = lsGet('le_style'); setTheme(STYLES.some((o) => o.id === st) ? st : 'classic', false); }
+  // The look a device gets until its owner picks one (owner's choice: Charcoal and ember, with its music and guns).
+  const DEFAULT_STYLE = 'charcoal';
+  { const st = lsGet('le_style'), known = STYLES.some((o) => o.id === st); setTheme(known ? st : DEFAULT_STYLE, false);
+    const o = STYLES.find((q) => q.id === DEFAULT_STYLE), AF = root.AudioFX;
+    // a device that has never chosen a look or a sound also starts with the default look's sound
+    if (!known && o && o.sound && AF && lsGet('le_looksound') !== '0' && !lsGet('le_musicstyle') && !lsGet('le_gunstyle') && !lsGet('le_snd_own')) {
+      lsSet('le_snd_own', JSON.stringify({ music: AF.getMusicStyle(), guns: AF.getGunStyle() })); AF.setMusicStyle(o.sound.music); AF.setGunStyle(o.sound.guns); } }
   const lookOf = (id) => (root.Renderer && root.Renderer.LOOKS && root.Renderer.LOOKS[id]) || null;
   const BLOOD_CLASSIC = BLOOD, BLOOD_INK = ['#9a110c', '#b3160f', '#7d0d0a', '#a8140e', '#8a0f0b', '#c01a12'];   // on a grey page blood is the one loud colour
   // a colour as the grey a charcoal stick would leave ('#rrggbb' or 'rgb(r,g,b)')
@@ -201,7 +207,7 @@
       this.shake = 0;
       this.gore = 2;                      // 2 full, 1 reduced, 0 off (settings; kept per device)
       try { const g = localStorage.getItem('le_gore'); if (g !== null && g !== '') this.gore = Math.max(0, Math.min(2, +g || 0)); } catch (e) { /* default */ }
-      this.style = 'classic';             // graphics style (settings; kept per device)
+      this.style = DEFAULT_STYLE;         // graphics style (settings; kept per device)
       try { const st = localStorage.getItem('le_style'); if (STYLES.some((o) => o.id === st)) this.style = st; } catch (e) { /* default */ }
       this.usePalette();
       this.dark = 0;
@@ -2811,7 +2817,7 @@
     }
   }
 
-  Renderer.STYLES = STYLES; Renderer.setTheme = setTheme; Renderer.LOOKS = Renderer.LOOKS || {};
+  Renderer.STYLES = STYLES; Renderer.DEFAULT_STYLE = DEFAULT_STYLE; Renderer.setTheme = setTheme; Renderer.LOOKS = Renderer.LOOKS || {};
   Renderer.int = { GUNLOOK, ZLOOK };
   root.Renderer = Renderer;
 })(window);

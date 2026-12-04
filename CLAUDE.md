@@ -97,6 +97,8 @@ window into it. README.md is the player-facing reference (controls, enemies, gea
   read-back from the game canvas; reads are only from the look's own small offscreen canvases at build time). Light
   is added in `lk.over` as warm additive glows and a flashlight wedge (the darkness alone made lit areas too faint).
   `STYLES[].more` hides a look behind "View more" in the Graphics panel (woodcut, watercolour).
+  A device with no stored look gets `Renderer.DEFAULT_STYLE` (`charcoal`, owner's choice) and, if it has never chosen a
+  sound either, that look's music and guns. He rejected a choose-your-look screen on first load.
 - Blood is per look: `lk.splat(R, decalsCtx, x, y, r, bile, alpha, ang)` replaces the classic ground blood for that look
   (and switches off classic pools and landing drops); `lk.tick` runs each frame (watercolour drips). The owner singled
   out the cross-stitch threads as the model: gore should be made of the look's own medium (smears, cut wedges,
