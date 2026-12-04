@@ -45,6 +45,7 @@
       d.strokeStyle = 'rgba(9,9,11,0.5)'; d.lineWidth = 1; d.globalAlpha = 0.8; for (let k = 0; k < 6; k++) { d.beginPath(); d.moveTo(-r * 1.2 + k * r * 0.4, -r); d.lineTo(-r * 0.9 + k * r * 0.4, r); d.stroke(); }
       d.globalAlpha = 1;
     },
+    bloodMul: 4,                                               // owner asked for twice the blood, then twice again (render.js: blood(), splat())
     // blood: red pastel dragged across the page with a thumb. Strokes laid over each other, then smudged one way.
     splat(R_, d, x, y, r, bile, alpha, ang) {
       const rnd = (a, b) => a + Math.random() * (b - a), dir = ang === undefined ? rnd(0, TAU) : ang, cols = bile ? ['#141416', '#232326'] : ['#b3160f', '#8f100c', '#c8201a'];

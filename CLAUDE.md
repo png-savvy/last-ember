@@ -99,6 +99,7 @@ window into it. README.md is the player-facing reference (controls, enemies, gea
   `STYLES[].more` hides a look behind "View more" in the Graphics panel (woodcut, watercolour).
   A device with no stored look gets `Renderer.DEFAULT_STYLE` (`charcoal`, owner's choice) and, if it has never chosen a
   sound either, that look's music and guns. He rejected a choose-your-look screen on first load.
+- `lk.bloodMul` multiplies a look's flying blood and ground marks (Charcoal: 4, owner asked for double twice).
 - Blood is per look: `lk.splat(R, decalsCtx, x, y, r, bile, alpha, ang)` replaces the classic ground blood for that look
   (and switches off classic pools and landing drops); `lk.tick` runs each frame (watercolour drips). The owner singled
   out the cross-stitch threads as the model: gore should be made of the look's own medium (smears, cut wedges,

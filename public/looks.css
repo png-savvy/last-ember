@@ -43,11 +43,11 @@ html[data-look="knife"] {
   --lk-shadow: 6px 7px 0 rgba(0,0,0,0.45); --lk-tt: none; --lk-ls: 0.02em;
 }
 html[data-look="swirl"] {
-  --lk-veil: rgba(22,24,78,0.94); --lk-panel: #1e2270; --lk-btn: #2c3390; --lk-ink: #f4ecc0; --lk-dim: #a9b0e0; --lk-line: #e8dca0;
-  --lk-border: 2px solid rgba(236,222,160,0.7); --lk-radius: 18px 4px 18px 4px;
+  --lk-veil: rgba(8,10,30,0.96); --lk-panel: #10132f; --lk-btn: #1a1f4a; --lk-ink: #f1e9c4; --lk-dim: #959cc8; --lk-line: #8f8a6a;
+  --lk-border: 1px solid rgba(236,222,160,0.3); --lk-radius: 8px;
   --lk-accent: #f0c040; --lk-accent-ink: #1a1848; --lk-money: #fff0a8; --lk-bad: #ff6a4a;
   --lk-font: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; --lk-title: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
-  --lk-shadow: 0 0 30px rgba(236,222,160,0.2); --lk-tt: none; --lk-ls: 0.05em;
+  --lk-shadow: none; --lk-tt: none; --lk-ls: 0.02em;
 }
 html[data-look="puppet"] {
   --lk-veil: rgba(20,9,3,0.93); --lk-panel: #170b04; --lk-btn: #241105; --lk-ink: #f6cf86; --lk-dim: #b98a4c; --lk-line: #c98a34;

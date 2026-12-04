@@ -791,6 +791,7 @@
     part(o) { if (this.parts.length < 900) this.parts.push(o); }
     blood(x, y, ang, n, color, speed) {
       n = this.gore === 2 ? n : this.gore === 1 ? Math.ceil(n * 0.35) : 0;
+      n = Math.round(n * ((this.lk && this.lk.bloodMul) || 1));      // a look can ask for more blood (Charcoal: double)
       for (let i = 0; i < n; i++) {
         const a = ang + rand(-0.55, 0.55) * (Math.random() < 0.25 ? 2 : 1), s = rand(0.25, 1) * (speed || 220);
         this.part({ k: 'blood', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.12, 0.38), max: 0.38, size: rand(0.8, 2.6), c: goreCol(color) });
@@ -857,7 +858,13 @@
       if (this.gore === 1) { alpha *= 0.55; r *= 0.75; }
       if (this.splatBudget-- <= 0) return;      // plenty of gore, but never a frame-time spike
       // a graphics style can leave blood its own way (smears, cut ink, shards, stitches...): see splat() in look-*.js
-      if (this.lk && this.lk.splat) { this.lk.splat(this, this.dctx, x, y, r, BILE.indexOf(goreCol(color)) >= 0, alpha, ang); this.dctx.globalAlpha = 1; return; }
+      if (this.lk && this.lk.splat) {
+        const bile = BILE.indexOf(goreCol(color)) >= 0;
+        this.lk.splat(this, this.dctx, x, y, r, bile, alpha, ang);
+        // bloodMul: the same mark again beside the first, as many times as the look asks for
+        for (let k = 1, m = this.lk.bloodMul || 1; k < m; k++) this.lk.splat(this, this.dctx, x + rand(-r, r) * 0.9, y + rand(-r, r) * 0.9, r * rand(0.75, 1.05), bile, alpha, ang === undefined ? ang : ang + rand(-0.35, 0.35));
+        this.dctx.globalAlpha = 1; return;
+      }
       const d = this.dctx, dir = ang !== undefined;
       for (let i = 0; i < 3; i++) {
         d.fillStyle = goreCol(color); d.globalAlpha = alpha * rand(0.45, 0.8);
